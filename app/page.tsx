@@ -1,10 +1,12 @@
 'use client'
 
+import { useRef } from 'react'
+
 // 导入组件
 import SessionSidebar from './components/SessionSidebar'
 import { ChatHeader } from './components/ChatHeader'
 import { MessageList } from './components/MessageList'
-import { ChatInput } from './components/ChatInput'
+import { ChatInput, type ChatInputHandle } from './components/ChatInput'
 import { BackgroundEffects } from './components/BackgroundEffects'
 
 // 导入自定义 Hooks
@@ -28,6 +30,8 @@ import { useSendMessage } from './hooks/useSendMessage'
  * - 所有复杂逻辑都封装在 hooks 中
  */
 export default function ChatPage() {
+  const chatInputRef = useRef<ChatInputHandle>(null)
+
   // ==================== 消息管理 ====================
   // 使用 useChatMessages hook 管理所有消息相关的状态和方法
   const {
@@ -71,35 +75,53 @@ export default function ChatPage() {
     updateSessionName
   })
 
+  // 处理建议点击
+  const handleSuggestionClick = (text: string) => {
+    if (chatInputRef.current) {
+      chatInputRef.current.setInput(text)
+    }
+  }
+
   // ==================== 渲染 UI ====================
   return (
-    <div className="h-screen flex flex-col bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 relative overflow-hidden">
-      {/* 背景动画效果(点阵和渐变光球) */}
-      <BackgroundEffects />
+    <main className="flex-1 flex flex-row relative h-full overflow-hidden">
+      {/* 动态背景 */}
+      <div className="absolute inset-0 tech-grid-bg z-0 pointer-events-none"></div>
+      <div className="ambient-glow"></div>
 
-      {/* 顶部导航栏 */}
-      <ChatHeader />
+      {/* 左侧会话历史侧边栏 - Full Height */}
+      <SessionSidebar
+        ref={sidebarRef}
+        currentSessionId={sessionId}
+        onSelect={selectSession}
+        onNew={createNewSession}
+      />
 
-      {/* 主体内容区域 */}
-      <div className="relative z-10 flex flex-1 h-0">
-        {/* 左侧会话历史侧边栏 */}
-        <SessionSidebar
-          ref={sidebarRef}
-          currentSessionId={sessionId}
-          onSelect={selectSession}
-          onNew={createNewSession}
-        />
+      {/* 右侧主体内容区域 */}
+      <div className="flex-1 flex flex-col z-10 overflow-hidden relative h-full">
+        {/* 顶部导航栏 - Moved inside right column */}
+        <ChatHeader />
 
-        {/* 右侧聊天区域 */}
-        <div className="flex-1 flex flex-col">
-          <div className="flex-1 max-w-4xl mx-auto w-full flex flex-col p-4 min-h-0">
-            {/* 消息列表 */}
-            <MessageList messages={messages} isLoading={isLoading} />
-            {/* 消息输入框 */}
-            <ChatInput onSend={sendMessage} disabled={isLoading} />
-          </div>
+        <div className="flex-1 flex flex-col relative overflow-hidden">
+             <div className="flex-1 overflow-y-auto scrollbar-hide scroll-smooth flex flex-col z-10 pb-32" id="chat-container">
+                {/* 消息列表 */}
+                <MessageList 
+                  messages={messages} 
+                  isLoading={isLoading} 
+                  onSuggestionClick={handleSuggestionClick}
+                />
+             </div>
+
+             {/* 消息输入框 */}
+             <div className="absolute bottom-8 left-0 right-0 px-4 md:px-8 flex justify-center z-30">
+                <ChatInput 
+                  ref={chatInputRef}
+                  onSend={sendMessage} 
+                  disabled={isLoading} 
+                />
+             </div>
         </div>
       </div>
-    </div>
+    </main>
   )
 }

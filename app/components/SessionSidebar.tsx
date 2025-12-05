@@ -1,4 +1,5 @@
 import React, { useEffect, useState, forwardRef, useImperativeHandle } from 'react';
+import { MessageSquare, Plus, Trash2, Edit2, Zap, User } from 'lucide-react';
 
 interface Session {
     id: string;
@@ -12,24 +13,18 @@ interface SessionSidebarProps {
     onNew: (id: string) => void;
 }
 
-// 获取会话标题（可用 thread_id 简写或首条消息摘要，后续可扩展）
+// Rename function (helper)
 function getSessionTitle(session: Session) {
     return session.name || `会话 ${session.id.slice(0, 8)}`;
 }
-
-const TrashIcon = () => (
-    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3m-4 0h14" />
-    </svg>
-);
 
 const SessionSidebar = forwardRef(function SessionSidebar(
     { currentSessionId, onSelect, onNew }: SessionSidebarProps,
     ref
 ) {
     const [sessions, setSessions] = useState<Session[]>([]);
-    const [renameId, setRenameId] = useState<string | null>(null);
-    const [renameValue, setRenameValue] = useState('');
+    const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+    const [newSessionName, setNewSessionName] = useState('');
 
     useImperativeHandle(ref, () => ({ fetchSessions }), []);
 
@@ -62,89 +57,149 @@ const SessionSidebar = forwardRef(function SessionSidebar(
         }
     }
 
-    async function handleDelete(id: string) {
+    async function handleDelete(id: string, e: React.MouseEvent) {
+        e.stopPropagation();
+
+        
         await fetch('/api/chat/sessions', {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id })
         });
         fetchSessions();
+        // If current session deleted, might want to redirect or clear (parent specific)
     }
 
-    async function handleRename(id: string) {
-        if (!renameValue.trim()) return;
+    function handleRename(id: string, currentName: string, e: React.MouseEvent) {
+        e.stopPropagation();
+        setEditingSessionId(id);
+        setNewSessionName(currentName);
+    }
+
+    async function saveRename(id: string) {
+        if (!newSessionName.trim()) {
+            setEditingSessionId(null);
+            return;
+        }
         await fetch('/api/chat/sessions', {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id, name: renameValue.trim() })
+            body: JSON.stringify({ id, name: newSessionName.trim() })
         });
-        setRenameId(null);
-        setRenameValue('');
+        setEditingSessionId(null);
+        setNewSessionName('');
         fetchSessions();
     }
 
+    function handleRenameKeyDown(e: React.KeyboardEvent, id: string) {
+        if (e.key === 'Enter') {
+            saveRename(id);
+        } else if (e.key === 'Escape') {
+            setEditingSessionId(null);
+            setNewSessionName('');
+        }
+    }
+
     return (
-        <aside className="w-64 bg-slate-900 border-r border-white/10 h-full flex flex-col">
-            <div className="p-4 border-b border-white/10 flex items-center justify-between">
-                <span className="text-white font-bold text-lg">历史会话</span>
-                <button
-                    className="px-2 py-1 bg-purple-600 text-white rounded hover:bg-purple-700 text-xs"
+        <aside className="w-64 glass-panel flex flex-col h-full z-20 relative border-r-0 hidden md:flex">
+            {/* Logo */}
+            <div className="p-6 flex items-center gap-3">
+                <div className="w-8 h-8 rounded bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <Zap className="text-white w-4 h-4" />
+                </div>
+                <span className="font-bold text-lg tracking-tight text-white">ChatAPP<span className="text-blue-400 text-xs align-top ml-1">AI</span></span>
+            </div>
+
+            <div className="px-4 mb-6">
+                <button 
                     onClick={handleNew}
+                    className="w-full py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-slate-200 font-medium transition-all flex items-center justify-center gap-2 group"
                 >
-                    新建会话
+                    <Plus className="w-4 h-4 text-blue-400 group-hover:rotate-90 transition-transform" />
+                    <span>新建对话</span>
                 </button>
             </div>
-            <div className="flex-1 overflow-y-auto custom-scrollbar">
-                {sessions.length === 0 ? (
-                    <div className="text-purple-200 p-4">暂无历史会话</div>
-                ) : (
-                    <ul>
-                        {sessions.map((session) => (
-                            <li key={session.id} className="group flex items-center">
-                                <button
-                                    className={`flex-1 text-left px-4 py-3 hover:bg-purple-800 transition-colors flex items-center gap-2 ${session.id === currentSessionId ? 'bg-purple-700 text-white font-bold' : 'text-purple-200'}`}
-                                    onClick={() => onSelect(session.id)}
-                                    disabled={session.id === currentSessionId}
-                                >
-                                    <span className="truncate">{getSessionTitle(session)}</span>
-                                </button>
-                                <button
-                                    className="ml-1 text-xs text-red-400 opacity-0 group-hover:opacity-100 hover:underline"
-                                    onClick={(e) => { e.stopPropagation(); handleDelete(session.id); }}
-                                    title="删除"
-                                >
-                                    <TrashIcon />
-                                </button>
-                                <button
-                                    className="ml-1 text-xs text-blue-400 opacity-0 group-hover:opacity-100 hover:underline"
-                                    onClick={(e) => { e.stopPropagation(); setRenameId(session.id); setRenameValue(session.name); }}
-                                    title="重命名"
-                                >✏️</button>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                {/* 重命名弹窗 */}
-                {renameId && (
-                    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-                        <div className="bg-white rounded-lg p-6 shadow-xl w-80">
-                            <h2 className="text-lg font-bold mb-2">重命名会话</h2>
-                            <input
-                                className="border px-2 py-1 w-full mb-4"
-                                value={renameValue}
-                                onChange={(e) => setRenameValue(e.target.value)}
-                                autoFocus
-                            />
-                            <div className="flex justify-end gap-2">
-                                <button className="px-3 py-1 bg-gray-200 rounded" onClick={() => setRenameId(null)}>取消</button>
-                                <button className="px-3 py-1 bg-blue-600 text-white rounded" onClick={() => handleRename(renameId)}>保存</button>
-                            </div>
+
+            <div className="flex-1 overflow-y-auto px-3 scrollbar-hide">
+                <div className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-3 px-3">历史记录</div>
+                <div className="space-y-1">
+                    {sessions.length === 0 ? (
+                         <div className="p-4 text-center text-slate-500 text-xs italic">
+                            暂无历史会话
                         </div>
+                    ) : (
+                        sessions.map((session) => (
+                            <div
+                                key={session.id}
+                                className={`group flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors relative ${
+                                    currentSessionId === session.id 
+                                        ? 'bg-white/10 text-slate-200 shadow-sm border border-white/5' 
+                                        : 'hover:bg-white/5 text-slate-400 hover:text-slate-200 border border-transparent'
+                                }`}
+                                onClick={() => onSelect(session.id)}
+                            >
+                                <div className={`w-1 h-8 rounded-full absolute left-0 transition-all duration-300 ${
+                                    currentSessionId === session.id ? 'bg-blue-500 opacity-100' : 'bg-transparent opacity-0'
+                                }`} />
+                                
+                                <MessageSquare className={`w-4 h-4 flex-shrink-0 ${currentSessionId === session.id ? 'text-blue-400' : 'text-slate-500 group-hover:text-blue-400'}`} />
+                                
+                                {editingSessionId === session.id ? (
+                                    <input
+                                        type="text"
+                                        value={newSessionName}
+                                        onChange={(e) => setNewSessionName(e.target.value)}
+                                        onBlur={() => saveRename(session.id)}
+                                        onKeyDown={(e) => handleRenameKeyDown(e, session.id)}
+                                        className="flex-1 bg-black/20 text-white text-sm rounded px-2 py-1 outline-none border border-blue-500/50 min-w-0"
+                                        autoFocus
+                                        onClick={(e) => e.stopPropagation()}
+                                    />
+                                ) : (
+                                    <span className="flex-1 truncate text-sm">{getSessionTitle(session)}</span>
+                                )}
+
+                                {/* Hover Actions */}
+                                {editingSessionId !== session.id && (
+                                    <div className={`flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 bg-[#050509]/80 backdrop-blur shadow-sm rounded-lg p-0.5 border border-white/10`}>
+                                        <button
+                                            onClick={(e) => handleRename(session.id, session.name, e)}
+                                            className="p-1.5 text-slate-400 hover:text-blue-400 hover:bg-white/10 rounded-md transition-colors"
+                                            title="重命名"
+                                        >
+                                            <Edit2 className="w-3 h-3" />
+                                        </button>
+                                        <button
+                                            onClick={(e) => handleDelete(session.id, e)}
+                                            className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-white/10 rounded-md transition-colors"
+                                            title="删除"
+                                        >
+                                            <Trash2 className="w-3 h-3" />
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        ))
+                    )}
+                </div>
+            </div>
+
+            <div className="p-4 border-t border-white/5">
+                <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 cursor-pointer transition">
+                    <div className="relative">
+                        <div className="w-9 h-9 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center text-slate-400">
+                            <User className="w-5 h-5" />
+                        </div>
+                        <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 rounded-full border-2 border-[#0B0E14]"></div>
                     </div>
-                )}
+                    <div className="flex flex-col">
+                        <span className="text-sm font-medium text-slate-200">Dev User</span>
+                        <span className="text-[10px] text-blue-400/80">Premium Plan</span>
+                    </div>
+                </div>
             </div>
         </aside>
     );
 });
 
-export default SessionSidebar; 
+export default SessionSidebar;
