@@ -12,13 +12,13 @@
 
 ## 技术栈
 
-| 类别 | 技术 |
-|------|------|
-| 前端框架 | Next.js 16 + React 19 |
-| 样式 | Tailwind CSS 4 |
-| AI 框架 | LangGraphJS + LangChain |
-| 数据库 | SQLite (better-sqlite3) |
-| 语言 | TypeScript 5 |
+| 类别     | 技术                    |
+| -------- | ----------------------- |
+| 前端框架 | Next.js 16 + React 19   |
+| 样式     | Tailwind CSS 4          |
+| AI 框架  | LangGraphJS + LangChain |
+| 数据库   | SQLite (better-sqlite3) |
+| 语言     | TypeScript 5            |
 
 ## 快速开始
 
@@ -31,15 +31,14 @@ pnpm install
 ### 2. 配置环境变量
 
 ```bash
-mkdir -p app/utils
-touch app/utils/.env
+touch .env
 ```
 
-在 `app/utils/.env` 中添加：
+在 `.env` 中添加：
 
 ```bash
 OPENAI_API_KEY=your_api_key_here
-OPENAI_MODEL_NAME=gpt-3.5-turbo  # 可选
+OPENAI_MODEL_NAME=qwen-plus  # 可选
 ```
 
 ### 3. 启动开发服务器
@@ -77,14 +76,14 @@ app/
 
 ## API 接口
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | `/api/chat` | 发送消息（流式响应） |
-| GET | `/api/chat?thread_id=xxx` | 获取历史记录 |
-| GET | `/api/chat/sessions` | 获取会话列表 |
-| POST | `/api/chat/sessions` | 创建会话 |
-| PATCH | `/api/chat/sessions` | 更新会话名称 |
-| DELETE | `/api/chat/sessions` | 删除会话 |
+| 方法   | 路径                      | 说明                 |
+| ------ | ------------------------- | -------------------- |
+| POST   | `/api/chat`               | 发送消息（流式响应） |
+| GET    | `/api/chat?thread_id=xxx` | 获取历史记录         |
+| GET    | `/api/chat/sessions`      | 获取会话列表         |
+| POST   | `/api/chat/sessions`      | 创建会话             |
+| PATCH  | `/api/chat/sessions`      | 更新会话名称         |
+| DELETE | `/api/chat/sessions`      | 删除会话             |
 
 ## 生产部署
 
@@ -103,14 +102,6 @@ pnpm pm2:logs
 # 停止
 pnpm pm2:stop
 ```
-
-### 使用 Vercel
-
-```bash
-vercel --prod
-```
-
-> 注意：SQLite 在无服务器环境需要替换为云数据库
 
 ## 文档
 
