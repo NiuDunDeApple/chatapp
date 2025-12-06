@@ -5,16 +5,17 @@ import {
   START,
   END,
 } from '@langchain/langgraph';
-import { ChatOpenAI } from '@langchain/openai';
+import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { HumanMessage } from '@langchain/core/messages';
 import { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite';
 import path from 'path';
 import Database from 'better-sqlite3';
 import { initSessionTable } from './db';
 
-// 初始化 OpenAI 模型
-const model = new ChatOpenAI({
-  model: process.env.OPENAI_MODEL_NAME,
+// 初始化 Google Gemini 模型
+const model = new ChatGoogleGenerativeAI({
+  model: process.env.GOOGLE_MODEL_NAME || 'gemini-3-pro-image-preview',
+  apiKey: process.env.GOOGLE_API_KEY,
   temperature: 0.7,
   streaming: true, // 启用流式响应
 });
@@ -76,7 +77,7 @@ async function initializeApp() {
 
   return app;
 }
-initializeApp();
+// initializeApp();
 // 获取应用实例的函数
 const getApp = async () => {
   return await initializeApp();
@@ -250,18 +251,32 @@ async function runBatchStreaming() {
 
 // 如果直接运行此文件
 if (require.main === module) {
-  async function main() {
-    // await runStreamingChatbot();
-    // await runStreamingStates();
-    // await runCustomStreamingHandler();
-    // await runBatchStreaming();
+  // async function main() {
+  //   // await runStreamingChatbot();
+  //   // await runStreamingStates();
+  //   // await runCustomStreamingHandler();
+  //   // await runBatchStreaming();
 
-    for await (const item of checkpointer.list({})) {
-      console.log('%c Line:218 🍭 item', 'color:#ea7e5c', item);
-    }
-  }
+  //   for await (const item of checkpointer.list({})) {
+  //     console.log('%c Line:218 🍭 item', 'color:#ea7e5c', item);
+  //   }
+  // }
 
-  main().catch(console.error);
+  // main().catch(console.error);
+  // 初始化 Google Gemini 模型
+  const model = new ChatGoogleGenerativeAI({
+    model: process.env.GOOGLE_MODEL_NAME || 'gemini-3-pro-image-preview',
+    apiKey: process.env.GOOGLE_API_KEY,
+    temperature: 0.7,
+    streaming: true, // 启用流式响应
+  });
+  model.invoke([new HumanMessage('你好')]).then(res => {
+
+    console.log("%c Line:274 🍧 res", "color:#42b983", res);
+  }).catch(err => {
+    console.log("%c Line:277 🥛 err", "color:#33a5ff", err);
+
+  })
 }
 
 export {
