@@ -119,6 +119,16 @@ body {
   }
 }
 
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 /* Animations */
 .animate-spin-slow {
   animation: spin 3s linear infinite;
