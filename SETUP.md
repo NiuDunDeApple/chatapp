@@ -14,11 +14,11 @@
 
 ## 环境要求
 
-| 依赖 | 版本 | 说明 |
-|------|------|------|
-| Node.js | >= 18.0 | 推荐 20.x LTS |
-| pnpm | >= 8.0 | 推荐，也可用 npm/yarn |
-| SQLite | - | 自动安装 (better-sqlite3) |
+| 依赖    | 版本    | 说明                      |
+| ------- | ------- | ------------------------- |
+| Node.js | >= 18.0 | 推荐 20.x LTS             |
+| pnpm    | >= 8.0  | 推荐，也可用 npm/yarn     |
+| SQLite  | -       | 自动安装 (better-sqlite3) |
 
 ---
 
@@ -76,18 +76,18 @@ pnpm dev
 
 ### 必需变量
 
-| 变量名 | 说明 | 示例 |
-|--------|------|------|
+| 变量名           | 说明            | 示例     |
+| ---------------- | --------------- | -------- |
 | `OPENAI_API_KEY` | OpenAI API 密钥 | `sk-xxx` |
 
 ### 可选变量
 
-| 变量名 | 默认值 | 说明 |
-|--------|--------|------|
-| `OPENAI_MODEL_NAME` | `gpt-3.5-turbo` | 模型名称 |
-| `OPENAI_TEMPERATURE` | `0.7` | 温度参数 |
-| `OPENAI_MAX_TOKENS` | `1000` | 最大 token 数 |
-| `OPENAI_BASE_URL` | OpenAI 官方 | API 端点 |
+| 变量名               | 默认值          | 说明          |
+| -------------------- | --------------- | ------------- |
+| `OPENAI_MODEL_NAME`  | `gpt-3.5-turbo` | 模型名称      |
+| `OPENAI_TEMPERATURE` | `0.7`           | 温度参数      |
+| `OPENAI_MAX_TOKENS`  | `1000`          | 最大 token 数 |
+| `OPENAI_BASE_URL`    | OpenAI 官方     | API 端点      |
 
 ### 获取 OpenAI API 密钥
 
@@ -177,6 +177,7 @@ vercel --prod
 ```
 
 > ⚠️ **注意**：SQLite 不适合无服务器环境，需要迁移到：
+>
 > - Vercel Postgres
 > - Supabase
 > - PlanetScale
@@ -191,6 +192,7 @@ vercel --prod
 **问题**：`Error: Cannot find module 'dotenv'`
 
 **解决**：重新安装依赖
+
 ```bash
 rm -rf node_modules
 pnpm install
@@ -201,6 +203,7 @@ pnpm install
 **问题**：环境变量未加载
 
 **解决**：检查 `.env` 文件路径
+
 ```bash
 ls app/utils/.env
 # 确保文件存在且内容正确
@@ -226,6 +229,7 @@ cat app/utils/.env
 **问题**：网络超时
 
 **解决**：
+
 1. 检查网络连接
 2. 如在国内，考虑使用代理或国内 API（如通义千问）
 
@@ -236,6 +240,7 @@ cat app/utils/.env
 **问题**：SQLite 错误
 
 **解决**：删除数据库文件重建
+
 ```bash
 rm chat_history.db
 pnpm dev
@@ -248,6 +253,7 @@ pnpm dev
 **问题**：`better-sqlite3` 编译失败
 
 **解决**：
+
 ```bash
 # macOS
 xcode-select --install
@@ -263,15 +269,15 @@ pnpm rebuild better-sqlite3
 
 ## 开发脚本
 
-| 命令 | 说明 |
-|------|------|
-| `pnpm dev` | 启动开发服务器 |
-| `pnpm build` | 构建生产版本 |
-| `pnpm start` | 启动生产服务器 |
-| `pnpm lint` | 代码检查 |
-| `pnpm pm2:start` | PM2 启动 |
-| `pnpm pm2:stop` | PM2 停止 |
-| `pnpm pm2:logs` | 查看日志 |
+| 命令             | 说明           |
+| ---------------- | -------------- |
+| `pnpm dev`       | 启动开发服务器 |
+| `pnpm build`     | 构建生产版本   |
+| `pnpm start`     | 启动生产服务器 |
+| `pnpm lint`      | 代码检查       |
+| `pnpm pm2:start` | PM2 启动       |
+| `pnpm pm2:stop`  | PM2 停止       |
+| `pnpm pm2:logs`  | 查看日志       |
 
 ---
 

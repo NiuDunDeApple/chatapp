@@ -8,11 +8,51 @@ import { randomUUID } from 'crypto';
 
 export async function POST(request: NextRequest) {
   try {
-    const { message, thread_id } = await request.json();
+    // 检测请求类型：FormData (有图片) 或 JSON (无图片)
+    const contentType = request.headers.get('content-type');
+    let message: string;
+    let thread_id: string | undefined;
+    let tools: string[] | undefined;
+    let model: string | undefined;
+    let images: File[] = [];
+
+    if (contentType?.includes('multipart/form-data')) {
+      // 处理 FormData（有图片）
+      const formData = await request.formData();
+      message = formData.get('message') as string;
+      thread_id = formData.get('thread_id') as string;
+
+      const toolsStr = formData.get('tools') as string;
+      if (toolsStr) {
+        try {
+          tools = JSON.parse(toolsStr);
+        } catch (e) {
+          console.error('解析工具列表失败:', e);
+        }
+      }
+
+      model = formData.get('model') as string;
+
+      // 提取图片
+      let i = 0;
+      while (formData.get(`image_${i}`)) {
+        images.push(formData.get(`image_${i}`) as File);
+        i++;
+      }
+    } else {
+      // 处理 JSON（无图片）
+      const body = await request.json();
+      message = body.message;
+      thread_id = body.thread_id;
+      tools = body.tools;
+      model = body.model;
+    }
 
     if (!message || typeof message !== 'string') {
       return NextResponse.json({ error: '无效的消息格式' }, { status: 400 });
     }
+
+    console.log('收到请求 - 模型:', model, '工具:', tools, '图片数量:', images.length);
 
     // 创建消息对象
     const userMessage = new HumanMessage(message);
@@ -25,8 +65,8 @@ export async function POST(request: NextRequest) {
     const stream = new ReadableStream({
       async start(controller) {
         try {
-          // 获取应用实例
-          const app = await getApp();
+          // 获取应用实例，传入模型和工具配置
+          const app = await getApp(model, tools);
 
           // 参考 demo，使用 streamEvents 获取流式响应
           for await (const event of app.streamEvents(

@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, useMemo, useState } from 'react'
 
 // 导入组件
 import SessionSidebar from './components/SessionSidebar'
@@ -8,12 +8,17 @@ import { ChatHeader } from './components/ChatHeader'
 import { MessageList } from './components/MessageList'
 import { ChatInput, type ChatInputHandle } from './components/ChatInput'
 import { BackgroundEffects } from './components/BackgroundEffects'
+import { Tool } from './components/ToolSelector'
+import { Model } from './components/ModelSelector'
 
 // 导入自定义 Hooks
 import { useChatMessages } from './hooks/useChatMessages'
 import { useSessionManager } from './hooks/useSessionManager'
 import { useChatHistory } from './hooks/useChatHistory'
 import { useSendMessage } from './hooks/useSendMessage'
+
+// 导入工具配置
+import { toolsConfig } from './agent/config/tools.config'
 
 /**
  * 聊天页面主组件
@@ -31,6 +36,47 @@ import { useSendMessage } from './hooks/useSendMessage'
  */
 export default function ChatPage() {
   const chatInputRef = useRef<ChatInputHandle>(null)
+
+  // ==================== 模型配置 ====================
+  const [currentModel, setCurrentModel] = useState('gemini-2.5-flash')
+
+  // 可用的 Gemini 模型列表
+  // 模型名称查询链接：https://ai.google.dev/gemini-api/docs/models?hl=zh-cn
+  const availableModels = useMemo<Model[]>(() => [
+    {
+      id: 'gemini-3-pro-preview',
+      name: 'Gemini 3 Pro Preview',
+      description: '最强大的 Gemini 3 预览版，顶级性能和推理能力'
+    },
+    {
+      id: 'gemini-2.5-pro',
+      name: 'Gemini 2.5 Pro',
+      description: '强大的多模态模型，平衡性能与速度'
+    },
+    {
+      id: 'gemini-2.5-flash',
+      name: 'Gemini 2.5 Flash',
+      description: '快速响应，适合日常对话'
+    },
+    {
+      id: 'gemini-2.5-flash-lite',
+      name: 'Gemini 2.5 Flash Lite',
+      description: '超快速的轻量级模型'
+    }
+  ], [])
+
+  // ==================== 工具配置 ====================
+  // 将后端工具配置转换为前端 Tool 格式
+  const availableTools = useMemo<Tool[]>(() => {
+    return Object.entries(toolsConfig)
+      .filter(([_, config]) => config.enabled)
+      .map(([id, config]) => ({
+        id,
+        name: config.name,
+        description: config.description,
+        icon: getToolIcon(id), // 根据工具 ID 获取对应图标
+      }))
+  }, [])
 
   // ==================== 消息管理 ====================
   // 使用 useChatMessages hook 管理所有消息相关的状态和方法
@@ -114,14 +160,31 @@ export default function ChatPage() {
 
              {/* 消息输入框 */}
              <div className="absolute bottom-8 left-0 right-0 px-4 md:px-8 flex justify-center z-30">
-                <ChatInput 
+                <ChatInput
                   ref={chatInputRef}
-                  onSend={sendMessage} 
-                  disabled={isLoading} 
+                  onSend={sendMessage}
+                  disabled={isLoading}
+                  availableTools={availableTools}
+                  availableModels={availableModels}
+                  currentModel={currentModel}
+                  onModelChange={setCurrentModel}
                 />
              </div>
         </div>
       </div>
     </main>
   )
+}
+
+/**
+ * 根据工具 ID 返回对应的图标
+ */
+function getToolIcon(toolId: string): string {
+  const iconMap: Record<string, string> = {
+    calculator: '🔢',
+    weather: '🌤️',
+    current_time: '🕐',
+    search: '🔍',
+  }
+  return iconMap[toolId] || '🛠️'
 }

@@ -51,19 +51,55 @@ export function useSendMessage({
    * 6. 完成后移除打字光标
    *
    * @param input - 用户输入的消息内容
+   * @param selectedTools - 用户选择的工具 ID 列表（可选）
+   * @param selectedModel - 用户选择的模型 ID（可选）
+   * @param images - 上传的图片文件列表（可选）
    */
-  const sendMessage = useCallback(async (input: string) => {
+  const sendMessage = useCallback(async (
+    input: string,
+    selectedTools?: string[],
+    selectedModel?: string,
+    images?: File[]
+  ) => {
     // 1. 添加用户消息
     addUserMessage(input)
     setIsLoading(true)
 
     try {
       // 2. 发送请求到 API
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: input, thread_id: sessionId })
-      })
+      // 如果有图片，使用 FormData；否则使用 JSON
+      let response: Response
+
+      if (images && images.length > 0) {
+        const formData = new FormData()
+        formData.append('message', input)
+        formData.append('thread_id', sessionId)
+        if (selectedTools) {
+          formData.append('tools', JSON.stringify(selectedTools))
+        }
+        if (selectedModel) {
+          formData.append('model', selectedModel)
+        }
+        images.forEach((image, index) => {
+          formData.append(`image_${index}`, image)
+        })
+
+        response = await fetch('/api/chat', {
+          method: 'POST',
+          body: formData
+        })
+      } else {
+        response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: input,
+            thread_id: sessionId,
+            tools: selectedTools,
+            model: selectedModel
+          })
+        })
+      }
 
       if (!response.ok) {
         throw new Error('网络请求失败')

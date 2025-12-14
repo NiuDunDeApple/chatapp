@@ -27,14 +27,14 @@ export function MessageList({ messages, isLoading, onSuggestionClick }: MessageL
   }
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 flex flex-col pb-4">
+    <div className="w-full max-w-5xl mx-auto px-4 flex flex-col pb-32">
         {/* Remove old card wrapper, just list messages */}
         {messages.map((message, index) => (
           <MessageBubble key={message.id} message={message} index={index} />
         ))}
 
         {isLoading && <LoadingIndicator />}
-        
+
         <div ref={messagesEndRef} />
     </div>
   )
