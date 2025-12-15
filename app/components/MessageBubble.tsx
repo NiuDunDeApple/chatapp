@@ -2,12 +2,9 @@
 
 import { Bot, User } from 'lucide-react'
 import { MarkdownRenderer } from './MarkdownRenderer'
+import type { BaseMessage } from '@langchain/core/messages'
 
-export interface Message {
-  id: string
-  content: string
-  role: 'user' | 'assistant'
-  timestamp: Date
+export interface Message extends BaseMessage {
   isStreaming?: boolean
 }
 
@@ -22,7 +19,40 @@ export function MessageBubble({ message, index }: MessageBubbleProps) {
   // AI: bg-white/5 border border-white/5 rounded-2xl rounded-tl-none p-4 text-slate-300
   // Avatar styles...
 
-  const isUser = message.role === 'user'
+  const messageType = message.getType?.() || (message as any)._getType?.()
+  const isUser = messageType === 'human'
+
+  // 处理不同类型的 content
+  let messageContent = ''
+  const imageUrls: string[] = []
+
+  if (typeof message.content === 'string') {
+    messageContent = message.content
+  } else if (Array.isArray(message.content)) {
+    // 处理数组类型的 content（文本 + 图片）
+    message.content.forEach(block => {
+      if (typeof block === 'string') {
+        messageContent += block
+      } else if (block && typeof block === 'object') {
+        // 提取文本
+        if ('text' in block && block.text) {
+          messageContent += block.text
+        }
+        // 提取图片 URL
+        if ('image_url' in block && block.image_url) {
+          const imageUrl = block.image_url as any
+          const url = typeof imageUrl === 'string'
+            ? imageUrl
+            : imageUrl?.url
+          if (url) {
+            imageUrls.push(url)
+          }
+        }
+      }
+    })
+  } else {
+    messageContent = JSON.stringify(message.content)
+  }
 
   return (
     <div
@@ -44,9 +74,30 @@ export function MessageBubble({ message, index }: MessageBubbleProps) {
       `}>
 
 
-         <div className={`text-[15px] leading-relaxed ${isUser ? 'text-slate-100' : 'text-slate-300'}`}>
-            <MarkdownRenderer content={message.content} />
-         </div>
+         {/* 渲染图片 */}
+         {imageUrls.length > 0 && (
+           <div className="flex flex-wrap gap-2 mb-3">
+             {imageUrls.map((url, idx) => (
+               <img
+                 key={idx}
+                 src={url}
+                 alt={`Image ${idx + 1}`}
+                 className="max-w-xs max-h-64 rounded-lg object-cover border border-white/10"
+                 onError={(e) => {
+                   console.error('图片加载失败:', url.substring(0, 100))
+                   e.currentTarget.style.display = 'none'
+                 }}
+               />
+             ))}
+           </div>
+         )}
+
+         {/* 渲染文本内容 */}
+         {messageContent && (
+           <div className={`text-[15px] leading-relaxed ${isUser ? 'text-slate-100' : 'text-slate-300'}`}>
+              <MarkdownRenderer content={messageContent} />
+           </div>
+         )}
 
          {/* If streaming cursor */}
          {message.isStreaming && (

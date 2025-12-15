@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import type { Message } from '../components/MessageBubble'
 
 /**
  * 消息发送 Hook 的参数接口
@@ -6,8 +7,8 @@ import { useCallback } from 'react'
 interface UseSendMessageParams {
   sessionId: string                                    // 当前会话 ID
   setIsLoading: (loading: boolean) => void             // 设置加载状态
-  addUserMessage: (content: string) => void            // 添加用户消息
-  addAssistantMessage: () => { id: string }            // 添加 AI 消息
+  addUserMessage: (content: string | Array<any>) => Message  // 添加用户消息（支持多模态）
+  addAssistantMessage: () => Message                   // 添加 AI 消息
   updateMessageContent: (id: string, content: string) => void  // 更新消息内容
   finishStreaming: (id: string) => void                // 完成流式传输
   addErrorMessage: () => void                          // 添加错误消息
@@ -61,45 +62,60 @@ export function useSendMessage({
     selectedModel?: string,
     images?: File[]
   ) => {
-    // 1. 添加用户消息
-    addUserMessage(input)
     setIsLoading(true)
 
     try {
-      // 2. 发送请求到 API
-      // 如果有图片，使用 FormData；否则使用 JSON
-      let response: Response
+      // 1. 处理图片：转换为 base64
+      let messageContent: string | Array<any> = input
+      const imageData: Array<{ data: string; mimeType: string }> = []
 
       if (images && images.length > 0) {
-        const formData = new FormData()
-        formData.append('message', input)
-        formData.append('thread_id', sessionId)
-        if (selectedTools) {
-          formData.append('tools', JSON.stringify(selectedTools))
-        }
-        if (selectedModel) {
-          formData.append('model', selectedModel)
-        }
-        images.forEach((image, index) => {
-          formData.append(`image_${index}`, image)
-        })
-
-        response = await fetch('/api/chat', {
-          method: 'POST',
-          body: formData
-        })
-      } else {
-        response = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: input,
-            thread_id: sessionId,
-            tools: selectedTools,
-            model: selectedModel
+        // 将图片转换为 base64
+        for (const image of images) {
+          const base64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => {
+              const result = reader.result as string
+              // 移除 data:image/...;base64, 前缀
+              const base64Data = result.split(',')[1]
+              resolve(base64Data)
+            }
+            reader.onerror = reject
+            reader.readAsDataURL(image)
           })
-        })
+
+          imageData.push({
+            data: base64,
+            mimeType: image.type
+          })
+        }
+
+        // 构建多模态内容数组
+        messageContent = [
+          { type: 'text', text: input },
+          ...imageData.map(img => ({
+            type: 'image_url',
+            image_url: {
+              url: `data:${img.mimeType};base64,${img.data}`
+            }
+          }))
+        ]
       }
+
+      // 2. 添加用户消息（支持多模态）
+      const userMessage = addUserMessage(messageContent)
+
+      // 3. 发送请求到 API
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: messageContent, // 发送文本或多模态内容
+          thread_id: sessionId,
+          tools: selectedTools,
+          model: selectedModel
+        })
+      })
 
       if (!response.ok) {
         throw new Error('网络请求失败')

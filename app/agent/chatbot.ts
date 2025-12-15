@@ -354,7 +354,6 @@ if (require.main === module) {
 }
 
 export {
-  getApp,
   runStreamingChatbot,
   runStreamingStates,
   StreamingHandler,

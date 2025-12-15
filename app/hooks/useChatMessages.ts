@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
+import { HumanMessage, AIMessage } from '@langchain/core/messages'
 import type { Message } from '../components/MessageBubble'
 
 /**
@@ -7,39 +8,38 @@ import type { Message } from '../components/MessageBubble'
  */
 export function useChatMessages() {
   // 消息列表状态,默认为空 (不再显示初始欢迎消息)
-  const [messages, setMessages] = useState<Message[]>([])
+  const [messages, setMessages] = useState<Message[]>(() => {
+    console.log('%c useChatMessages 初始化', 'color:#9C27B0; font-weight:bold')
+    return []
+  })
   // 加载状态,标识是否正在发送/接收消息
   const [isLoading, setIsLoading] = useState(false)
 
   /**
-   * 添加用户消息
-   * @param content - 消息内容
+   * 添加用户消息（使用 LangChain HumanMessage）
+   * @param content - 消息内容（文本或多模态内容数组）
    * @returns 创建的消息对象
    */
-  const addUserMessage = useCallback((content: string): Message => {
-    const userMessage: Message = {
-      id: Date.now().toString(),  // 使用时间戳作为唯一 ID
+  const addUserMessage = useCallback((content: string | Array<any>): Message => {
+    const userMessage = new HumanMessage({
       content,
-      role: 'user',
-      timestamp: new Date()
-    }
+      id: Date.now().toString()
+    }) as Message
     setMessages(prev => [...prev, userMessage])
     return userMessage
   }, [])
 
   /**
-   * 添加 AI 助手消息
+   * 添加 AI 助手消息（使用 LangChain AIMessage）
    * 创建一个空的流式消息,用于后续逐步填充内容
    * @returns 创建的消息对象
    */
   const addAssistantMessage = useCallback((): Message => {
-    const assistantMessage: Message = {
-      id: (Date.now() + 1).toString(),  // ID +1 避免与用户消息冲突
+    const assistantMessage = new AIMessage({
       content: '',                       // 初始为空,等待流式填充
-      role: 'assistant',
-      timestamp: new Date(),
-      isStreaming: true                  // 标记为流式传输中
-    }
+      id: (Date.now() + 1).toString()
+    }) as Message
+    assistantMessage.isStreaming = true  // 标记为流式传输中
     setMessages(prev => [...prev, assistantMessage])
     return assistantMessage
   }, [])
@@ -51,9 +51,19 @@ export function useChatMessages() {
    * @param content - 要追加的内容
    */
   const updateMessageContent = useCallback((messageId: string, content: string) => {
-    setMessages(prev => prev.map(msg =>
-      msg.id === messageId ? { ...msg, content: msg.content + content } : msg
-    ))
+    setMessages(prev => prev.map(msg => {
+      if (msg.id === messageId) {
+        // 创建新的 AIMessage 对象，保留流式状态
+        const currentContent = typeof msg.content === 'string' ? msg.content : ''
+        const updatedMessage = new AIMessage({
+          content: currentContent + content,
+          id: msg.id
+        }) as Message
+        updatedMessage.isStreaming = msg.isStreaming
+        return updatedMessage
+      }
+      return msg
+    }))
   }, [])
 
   /**
@@ -62,9 +72,14 @@ export function useChatMessages() {
    * @param messageId - 消息 ID
    */
   const finishStreaming = useCallback((messageId: string) => {
-    setMessages(prev => prev.map(msg =>
-      msg.id === messageId ? { ...msg, isStreaming: false } : msg
-    ))
+    setMessages(prev => prev.map(msg => {
+      if (msg.id === messageId) {
+        const updatedMsg = msg as Message
+        updatedMsg.isStreaming = false
+        return updatedMsg
+      }
+      return msg
+    }))
   }, [])
 
   /**
@@ -72,12 +87,10 @@ export function useChatMessages() {
    * 在发生错误时向用户显示友好的错误提示
    */
   const addErrorMessage = useCallback(() => {
-    const errorMessage: Message = {
-      id: (Date.now() + 1).toString(),
+    const errorMessage = new AIMessage({
       content: '抱歉，发送消息时出现错误。请稍后重试。',
-      role: 'assistant',
-      timestamp: new Date()
-    }
+      id: (Date.now() + 1).toString()
+    }) as Message
     setMessages(prev => [...prev, errorMessage])
   }, [])
 
@@ -95,8 +108,20 @@ export function useChatMessages() {
    * @param historyMessages - 历史消息数组
    */
   const loadMessages = useCallback((historyMessages: Message[]) => {
+    console.log('%c 加载历史消息', 'color:#4CAF50; font-weight:bold', {
+      count: historyMessages.length,
+      messages: historyMessages
+    })
     setMessages(historyMessages.length > 0 ? historyMessages : [])
   }, [])
+
+  // 监控 messages 状态变化
+  useEffect(() => {
+    console.log('%c Messages 状态更新', 'color:#E91E63; font-weight:bold', {
+      count: messages.length,
+      messages
+    })
+  }, [messages])
 
   return {
     messages,
