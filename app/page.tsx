@@ -89,7 +89,10 @@ export default function ChatPage() {
     updateMessageContent,  // 更新消息内容(用于流式响应)
     finishStreaming,       // 完成流式传输
     addErrorMessage,       // 添加错误消息
-    loadMessages           // 加载历史消息
+    loadMessages,          // 加载历史消息
+    updateToolCalls,       // 更新工具调用
+    updateToolResult,      // 更新工具执行结果
+    updateToolError        // 更新工具执行错误
   } = useChatMessages()
 
   // ==================== 会话管理 ====================
@@ -118,7 +121,10 @@ export default function ChatPage() {
     updateMessageContent,
     finishStreaming,
     addErrorMessage,
-    updateSessionName
+    updateSessionName,
+    updateToolCalls,
+    updateToolResult,
+    updateToolError
   })
 
   // 处理建议点击

@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { Message } from '../components/MessageBubble'
+import type { Message, ToolCall } from '../components/MessageBubble'
 
 /**
  * 消息发送 Hook 的参数接口
@@ -13,6 +13,10 @@ interface UseSendMessageParams {
   finishStreaming: (id: string) => void                // 完成流式传输
   addErrorMessage: () => void                          // 添加错误消息
   updateSessionName: (name: string) => void            // 更新会话名称
+  updateToolCalls: (messageId: string, toolCalls: ToolCall[]) => void  // 更新工具调用
+  addToolCall: (messageId: string, toolCall: ToolCall) => void  // 添加工具调用
+  updateToolResult: (messageId: string, toolName: string, output: any) => void  // 更新工具结果
+  updateToolError: (messageId: string, toolName: string, error: string) => void  // 更新工具错误
 }
 
 /**
@@ -37,7 +41,11 @@ export function useSendMessage({
   updateMessageContent,
   finishStreaming,
   addErrorMessage,
-  updateSessionName
+  updateSessionName,
+  updateToolCalls,
+  addToolCall,
+  updateToolResult,
+  updateToolError
 }: UseSendMessageParams) {
 
   /**
@@ -156,11 +164,31 @@ export function useSendMessage({
 
               // 处理内容片段
               if (data.type === 'chunk' && data.content) {
-                updateMessageContent(assistantMessage.id, data.content)
+                updateMessageContent(assistantMessage.id!, data.content)
+              }
+              // 处理工具调用
+              else if (data.type === 'tool_calls' && data.tool_calls) {
+                console.log('收到工具调用:', data.tool_calls)
+                updateToolCalls(assistantMessage.id!, data.tool_calls)
+              }
+              // 处理工具执行结果
+              else if (data.type === 'tool_result' && data.name) {
+                console.log('收到工具结果:', data.name, data.output)
+                updateToolResult(assistantMessage.id!, data.name, data.output)
+              }
+              // 处理工具执行错误
+              else if (data.type === 'tool_error' && data.name) {
+                console.error('工具执行错误:', data.name, data.error)
+                updateToolError(assistantMessage.id!, data.name, data.error || '未知错误')
               }
               // 流结束
               else if (data.type === 'end') {
-                finishStreaming(assistantMessage.id)
+                // 从最终消息中提取工具调用信息(如果有)
+                if (data.message && data.message.tool_calls) {
+                  console.log('从最终消息中提取工具调用:', data.message.tool_calls)
+                  updateToolCalls(assistantMessage.id!, data.message.tool_calls)
+                }
+                finishStreaming(assistantMessage.id!)
                 break
               }
               // 服务器错误
@@ -190,7 +218,10 @@ export function useSendMessage({
     updateMessageContent,
     finishStreaming,
     addErrorMessage,
-    updateSessionName
+    updateSessionName,
+    updateToolCalls,
+    updateToolResult,
+    updateToolError
   ])
 
   return { sendMessage }
