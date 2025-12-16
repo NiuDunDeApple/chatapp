@@ -122,7 +122,7 @@ const SessionSidebar = forwardRef(function SessionSidebar(
 
             <div className="flex-1 overflow-y-auto px-3 scrollbar-hide">
                 <div className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-3 px-3">历史记录</div>
-                <div className="space-y-1">
+                <div>
                     {sessions.length === 0 ? (
                          <div className="p-4 text-center text-slate-500 text-xs italic">
                             暂无历史会话
@@ -131,9 +131,9 @@ const SessionSidebar = forwardRef(function SessionSidebar(
                         sessions.map((session) => (
                             <div
                                 key={session.id}
-                                className={`group flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors relative ${
-                                    currentSessionId === session.id 
-                                        ? 'bg-white/10 text-slate-200 shadow-sm border border-white/5' 
+                                className={`group flex items-center gap-3 py-1 px-2 rounded-lg cursor-pointer transition-colors relative ${
+                                    currentSessionId === session.id
+                                        ? 'bg-white/10 text-slate-200 shadow-sm border border-white/5'
                                         : 'hover:bg-white/5 text-slate-400 hover:text-slate-200 border border-transparent'
                                 }`}
                                 onClick={() => onSelect(session.id)}
@@ -141,9 +141,7 @@ const SessionSidebar = forwardRef(function SessionSidebar(
                                 <div className={`w-1 h-8 rounded-full absolute left-0 transition-all duration-300 ${
                                     currentSessionId === session.id ? 'bg-blue-500 opacity-100' : 'bg-transparent opacity-0'
                                 }`} />
-                                
-                                <MessageSquare className={`w-4 h-4 flex-shrink-0 ${currentSessionId === session.id ? 'text-blue-400' : 'text-slate-500 group-hover:text-blue-400'}`} />
-                                
+
                                 {editingSessionId === session.id ? (
                                     <input
                                         type="text"

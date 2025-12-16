@@ -105,7 +105,9 @@ export function MessageBubble({ message, index }: MessageBubbleProps) {
 
          {/* 渲染工具调用 (在文本内容之前) */}
          {!isUser && (message.tool_calls || message.toolCallResults) && (
-           <ToolCallDisplay toolCalls={message.toolCallResults || message.tool_calls || []} />
+           <div className="mb-1">
+             <ToolCallDisplay toolCalls={message.toolCallResults || message.tool_calls || []} />
+           </div>
          )}
 
          {/* 渲染文本内容 */}
