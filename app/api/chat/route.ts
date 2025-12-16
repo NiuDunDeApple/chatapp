@@ -8,51 +8,15 @@ import { randomUUID } from 'crypto';
 
 export async function POST(request: NextRequest) {
   try {
-    // 检测请求类型：FormData (有图片) 或 JSON (无图片)
-    const contentType = request.headers.get('content-type');
-    let message: any;
-    let thread_id: string | undefined;
-    let tools: string[] | undefined;
-    let model: string | undefined;
-    let images: File[] = [];
-
-    if (contentType?.includes('multipart/form-data')) {
-      // 处理 FormData（有图片）
-      const formData = await request.formData();
-      message = formData.get('message') as string;
-      thread_id = formData.get('thread_id') as string;
-
-      const toolsStr = formData.get('tools') as string;
-      if (toolsStr) {
-        try {
-          tools = JSON.parse(toolsStr);
-        } catch (e) {
-          console.error('解析工具列表失败:', e);
-        }
-      }
-
-      model = formData.get('model') as string;
-
-      // 提取图片
-      let i = 0;
-      while (formData.get(`image_${i}`)) {
-        images.push(formData.get(`image_${i}`) as File);
-        i++;
-      }
-    } else {
-      // 处理 JSON（无图片）
-      const body = await request.json();
-      message = body.message;
-      thread_id = body.thread_id;
-      tools = body.tools;
-      model = body.model;
-    }
+    // 解析 JSON 请求体
+    const body = await request.json();
+    const { message, thread_id, tools, model } = body;
 
     if (!message) {
       return NextResponse.json({ error: '无效的消息格式' }, { status: 400 });
     }
 
-    console.log('收到请求 - 模型:', model, '工具:', tools, '图片数量:', images.length);
+    console.log('收到请求 - 模型:', model, '工具:', tools);
 
     // 创建 LangChain 消息对象
     let userMessage;
@@ -121,36 +85,31 @@ export async function POST(request: NextRequest) {
             else if (event.event === 'on_chat_model_end') {
               const output = event.data?.output;
               if (output?.tool_calls && output.tool_calls.length > 0) {
+                // 透传原始 tool_calls 数据，避免字段丢失
                 const toolCallData = JSON.stringify({
                   type: 'tool_calls',
-                  tool_calls: output.tool_calls.map((tc: any) => ({
-                    id: tc.id,
-                    name: tc.name,
-                    args: tc.args
-                  }))
+                  tool_calls: output.tool_calls
                 }) + '\n';
                 controller.enqueue(new TextEncoder().encode(toolCallData));
               }
             }
             // 捕获工具执行结果
             else if (event.event === 'on_tool_end') {
-              const toolName = event.name;
-              const toolOutput = event.data?.output;
+              // 透传完整的工具执行信息
               const toolCallData = JSON.stringify({
                 type: 'tool_result',
-                name: toolName,
-                output: toolOutput
+                name: event.name,
+                data: event.data  // 透传完整的 data 对象
               }) + '\n';
               controller.enqueue(new TextEncoder().encode(toolCallData));
             }
             // 捕获工具执行错误
             else if (event.event === 'on_tool_error') {
-              const toolName = event.name;
-              const error = event.data?.error;
+              // 透传完整的错误信息
               const toolErrorData = JSON.stringify({
                 type: 'tool_error',
-                name: toolName,
-                error: error?.message || String(error)
+                name: event.name,
+                data: event.data  // 透传完整的 data 对象，包含错误堆栈等
               }) + '\n';
               controller.enqueue(new TextEncoder().encode(toolErrorData));
             }

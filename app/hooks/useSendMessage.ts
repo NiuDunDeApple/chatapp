@@ -173,13 +173,17 @@ export function useSendMessage({
               }
               // 处理工具执行结果
               else if (data.type === 'tool_result' && data.name) {
-                console.log('收到工具结果:', data.name, data.output)
-                updateToolResult(assistantMessage.id!, data.name, data.output)
+                // 兼容新旧格式：优先使用 data.data.output，降级到 data.output
+                const output = data.data?.output ?? data.output
+                console.log('收到工具结果:', data.name, output)
+                updateToolResult(assistantMessage.id!, data.name, output)
               }
               // 处理工具执行错误
               else if (data.type === 'tool_error' && data.name) {
-                console.error('工具执行错误:', data.name, data.error)
-                updateToolError(assistantMessage.id!, data.name, data.error || '未知错误')
+                // 兼容新旧格式：优先使用 data.data.error，降级到 data.error
+                const error = data.data?.error?.message || data.data?.error || data.error
+                console.error('工具执行错误:', data.name, error)
+                updateToolError(assistantMessage.id!, data.name, error || '未知错误')
               }
               // 流结束
               else if (data.type === 'end') {
