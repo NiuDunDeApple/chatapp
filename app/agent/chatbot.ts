@@ -3,11 +3,8 @@ import {
   StateGraph,
   MessagesAnnotation,
   START,
-  END,
-  Annotation,
+  END
 } from '@langchain/langgraph';
-import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
-import { ChatOpenAI } from '@langchain/openai';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
 import { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
@@ -323,35 +320,7 @@ async function runBatchStreaming() {
   }
 }
 
-// 如果直接运行此文件
-if (require.main === module) {
-  // async function main() {
-  //   // await runStreamingChatbot();
-  //   // await runStreamingStates();
-  //   // await runCustomStreamingHandler();
-  //   // await runBatchStreaming();
 
-  //   for await (const item of checkpointer.list({})) {
-  //     console.log('%c Line:218 🍭 item', 'color:#ea7e5c', item);
-  //   }
-  // }
-
-  // main().catch(console.error);
-  // 初始化 Google Gemini 模型
-  const model = new ChatGoogleGenerativeAI({
-    model: process.env.GOOGLE_MODEL_NAME || 'gemini-3-pro-image-preview',
-    apiKey: process.env.GOOGLE_API_KEY,
-    temperature: 0.7,
-    streaming: true, // 启用流式响应
-  });
-  model.invoke([new HumanMessage('你好')]).then(res => {
-
-    console.log("%c Line:274 🍧 res", "color:#42b983", res);
-  }).catch(err => {
-    console.log("%c Line:277 🥛 err", "color:#33a5ff", err);
-
-  })
-}
 
 export {
   runStreamingChatbot,
