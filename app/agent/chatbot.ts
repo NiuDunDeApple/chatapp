@@ -7,6 +7,7 @@ import {
   Annotation,
 } from '@langchain/langgraph';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
+import { ChatOpenAI } from '@langchain/openai';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
 import { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
@@ -45,7 +46,6 @@ function createWorkflow(modelId?: string, toolIds?: string[]) {
     try {
       const response = await modelWithTools.invoke(state.messages);
       console.log('模型响应成功，类型:', response._getType?.());
-      console.log('响应内容:', typeof response.content === 'string' ? response.content.substring(0, 100) : 'complex content');
       return { messages: [response] };
     } catch (error) {
       console.error('chatbotNode 错误详情:', error);
