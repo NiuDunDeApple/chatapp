@@ -1,5 +1,7 @@
 # 聊天助手历史记录与切换功能设计文档
 
+[![Hits](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-history-feature-design.svg?view=today-total&label=%E9%98%85%E8%AF%BB)](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-history-feature-design)
+
 ## 1. 需求描述
 
 当前聊天助手仅支持单轮对话，用户无法查看或切换过往的聊天记录。为提升用户体验，需要增加：

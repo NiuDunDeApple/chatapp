@@ -1,5 +1,7 @@
 # LangGraph Chat App - 架构与技术文档
 
+[![Hits](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-architecture.svg?view=today-total&label=%E9%98%85%E8%AF%BB)](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-architecture)
+
 > 生成时间: 2025-11-23
 > 项目名称: langgraphjs-chat-app
 > 版本: 2.1.0

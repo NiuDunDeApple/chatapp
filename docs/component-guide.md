@@ -1,5 +1,7 @@
 # 组件开发指南
 
+[![Hits](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-component-guide.svg?view=today-total&label=%E9%98%85%E8%AF%BB)](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-component-guide)
+
 > 版本: 1.0.0
 > 更新时间: 2025-11-22
 

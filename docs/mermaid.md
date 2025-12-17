@@ -1,3 +1,5 @@
+[![Hits](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-mermaid.svg?view=today-total&label=%E9%98%85%E8%AF%BB)](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-mermaid)
+
 本文档记录了 Mermaid 图的绘制风格和要求，基于多轮迭代优化形成的最佳实践。
 
 ## 1. Mermaid 图表语法
