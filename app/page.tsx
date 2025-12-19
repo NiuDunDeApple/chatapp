@@ -138,16 +138,22 @@ export default function ChatPage() {
   // 使用 useSessionManager hook 管理会话(session)相关状态
   const {
     sessionId, // 当前会话 ID
+    setSessionId, // 设置会话 ID（接收后端创建的新会话）
     sessions, // 会话列表
     isLoading: sessionsLoading, // 会话列表加载状态
     createSession, // 创建新会话
     selectSession, // 切换会话
     deleteSession, // 删除会话
     renameSession, // 重命名会话
-    updateSessionName, // 更新会话名称(第一条消息时自动调用)
+    fetchSessions, // 重新获取会话列表
     setHasUserMessage, // 设置是否有用户消息(用于判断是否需要更新会话名)
   } = useSessionManager();
 
+  console.log(
+    '%c Line:143 🍏 sessions',
+    'color:#3f7cff',
+    JSON.parse(JSON.stringify(messages))
+  );
   // ==================== 历史记录加载 ====================
   // 使用 useChatHistory hook 自动加载会话历史
   // 当 sessionId 变化时,会自动触发历史记录加载
@@ -157,13 +163,14 @@ export default function ChatPage() {
   // 使用 useSendMessage hook 处理消息发送逻辑
   const { sendMessage } = useSendMessage({
     sessionId,
+    setSessionId,
     setIsLoading,
     addUserMessage,
     addAssistantMessage,
     updateMessageContent,
     finishStreaming,
     addErrorMessage,
-    updateSessionName,
+    fetchSessions,
     updateToolCalls,
     addToolCall,
     updateToolResult,

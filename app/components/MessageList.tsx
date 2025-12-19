@@ -2,7 +2,6 @@
 
 import { useRef, useEffect } from 'react';
 import { MessageBubble, type Message } from './MessageBubble';
-import { LoadingIndicator } from './LoadingIndicator';
 import { EmptyState } from './EmptyState';
 
 interface MessageListProps {
@@ -37,8 +36,6 @@ export function MessageList({
       {messages.map((message, index) => (
         <MessageBubble key={message.id} message={message} index={index} />
       ))}
-
-      {isLoading && <LoadingIndicator />}
 
       <div ref={messagesEndRef} />
     </div>

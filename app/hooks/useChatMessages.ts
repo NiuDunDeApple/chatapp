@@ -39,9 +39,13 @@ export function useChatMessages() {
       content: '',                       // 初始为空,等待流式填充
       id: (Date.now() + 1).toString()
     }) as Message
-    assistantMessage.isStreaming = true  // 标记为流式传输中
-    setMessages(prev => [...prev, assistantMessage])
-    return assistantMessage
+    // 使用对象展开确保 React 能检测到变化
+    const streamingMessage = {
+      ...assistantMessage,
+      isStreaming: true
+    } as Message
+    setMessages(prev => [...prev, streamingMessage])
+    return streamingMessage
   }, [])
 
   /**

@@ -6,13 +6,14 @@ import type { Message, ToolCall } from '../components/MessageBubble'
  */
 interface UseSendMessageParams {
   sessionId: string                                    // 当前会话 ID
+  setSessionId: (id: string) => void                   // 设置会话 ID（用于接收后端创建的新会话）
   setIsLoading: (loading: boolean) => void             // 设置加载状态
   addUserMessage: (content: string | Array<any>) => Message  // 添加用户消息（支持多模态）
   addAssistantMessage: () => Message                   // 添加 AI 消息
   updateMessageContent: (id: string, content: string) => void  // 更新消息内容
   finishStreaming: (id: string) => void                // 完成流式传输
   addErrorMessage: () => void                          // 添加错误消息
-  updateSessionName: (name: string) => void            // 更新会话名称
+  fetchSessions: () => void                            // 重新获取会话列表
   updateToolCalls: (messageId: string, toolCalls: ToolCall[]) => void  // 更新工具调用
   addToolCall: (messageId: string, toolCall: ToolCall) => void  // 添加工具调用
   updateToolResult: (messageId: string, toolName: string, output: any) => void  // 更新工具结果
@@ -29,19 +30,21 @@ interface UseSendMessageParams {
  * 4. 错误处理
  *
  * 流式响应格式:
+ * - { type: 'session', thread_id: '...' } - 新会话 ID（首次发送消息时）
  * - { type: 'chunk', content: '...' } - 内容片段
  * - { type: 'end' } - 流结束
  * - { type: 'error', message: '...' } - 错误信息
  */
 export function useSendMessage({
   sessionId,
+  setSessionId,
   setIsLoading,
   addUserMessage,
   addAssistantMessage,
   updateMessageContent,
   finishStreaming,
   addErrorMessage,
-  updateSessionName,
+  fetchSessions,
   updateToolCalls,
   addToolCall,
   updateToolResult,
@@ -111,9 +114,12 @@ export function useSendMessage({
       }
 
       // 2. 添加用户消息（支持多模态）
-      const userMessage = addUserMessage(messageContent)
+      addUserMessage(messageContent)
 
-      // 3. 发送请求到 API
+      // 3. 创建 AI 消息占位符
+      const assistantMessage = addAssistantMessage()
+
+      // 4. 发送请求到 API
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -129,11 +135,7 @@ export function useSendMessage({
         throw new Error('网络请求失败')
       }
 
-      // 3. 更新会话名称(首次消息)
-      updateSessionName(input)
 
-      // 4. 创建 AI 消息占位符
-      const assistantMessage = addAssistantMessage()
 
       // 5. 处理流式响应
       const reader = response.body?.getReader()
@@ -143,6 +145,7 @@ export function useSendMessage({
 
       const decoder = new TextDecoder()
       let buffer = ''  // 缓冲区,处理跨块的 JSON
+      let newSessionId: string | null = null // 记录新创建的会话 ID
 
       // 6. 逐块读取响应流
       while (true) {
@@ -161,9 +164,17 @@ export function useSendMessage({
           if (line.trim()) {
             try {
               const data = JSON.parse(line)
+              console.log("%c Line:165 🍞 data", "color:#33a5ff", data);
 
+              // 处理新会话 ID
+              if (data.type === 'session' && data.thread_id) {
+                console.log('收到新会话 ID:', data.thread_id)
+                newSessionId = data.thread_id
+                // 注意：不在这里立即设置 sessionId，避免触发历史加载覆盖当前消息
+                // 将在流结束后设置
+              }
               // 处理内容片段
-              if (data.type === 'chunk' && data.content) {
+              else if (data.type === 'chunk' && data.content) {
                 updateMessageContent(assistantMessage.id!, data.content)
               }
               // 处理工具调用
@@ -206,6 +217,14 @@ export function useSendMessage({
         }
       }
 
+      // 7. 流结束后，设置 sessionId 并刷新会话列表
+      if (newSessionId) {
+        // 如果是新会话，先设置 sessionId（触发历史加载）
+        setSessionId(newSessionId)
+        // 然后刷新会话列表（后端已经创建了带名称的会话）
+        fetchSessions()
+      }
+
     } catch (error) {
       // 7. 错误处理
       console.error('发送消息时出错:', error)
@@ -216,13 +235,14 @@ export function useSendMessage({
     }
   }, [
     sessionId,
+    setSessionId,
     setIsLoading,
     addUserMessage,
     addAssistantMessage,
     updateMessageContent,
     finishStreaming,
     addErrorMessage,
-    updateSessionName,
+    fetchSessions,
     updateToolCalls,
     updateToolResult,
     updateToolError
@@ -230,3 +250,4 @@ export function useSendMessage({
 
   return { sendMessage }
 }
+

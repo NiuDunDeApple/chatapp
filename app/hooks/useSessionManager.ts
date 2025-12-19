@@ -1,5 +1,4 @@
 import { useState, useCallback, useEffect } from 'react'
-import { getOrCreateThreadId } from '../utils/threadId'
 
 /**
  * 会话数据接口
@@ -28,8 +27,8 @@ export interface Session {
  */
 export function useSessionManager() {
   // ==================== 状态管理 ====================
-  // 当前会话 ID,初始化时自动获取或创建
-  const [sessionId, setSessionId] = useState<string>(() => getOrCreateThreadId())
+  // 当前会话 ID,初始值为空,由后端 chat 接口创建时返回
+  const [sessionId, setSessionId] = useState<string>('')
 
   // 标记当前会话是否已有用户消息(用于判断是否需要更新会话名)
   const [hasUserMessage, setHasUserMessage] = useState(false)
@@ -162,17 +161,24 @@ export function useSessionManager() {
    * 注意: 每个会话只会更新一次名称(hasUserMessage 标记)
    *
    * @param name - 新的会话名称(通常是用户的第一条消息)
+   * @param targetSessionId - 可选的目标会话 ID（用于新创建的会话）
    */
-  const updateSessionName = useCallback(async (name: string) => {
+  const updateSessionName = useCallback(async (name: string, targetSessionId?: string) => {
     // 如果已经有用户消息,则不再更新会话名
     if (hasUserMessage) return
+
+    // 使用传入的 sessionId 或当前的 sessionId
+    const idToUpdate = targetSessionId || sessionId
+
+    // 如果 sessionId 为空,说明会话还未创建,跳过更新
+    if (!idToUpdate) return
 
     try {
       await fetch('/api/chat/sessions', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          id: sessionId,
+          id: idToUpdate,
           name: name.slice(0, 20)  // 截取前 20 个字符
         })
       })
@@ -191,6 +197,7 @@ export function useSessionManager() {
     isLoading,
 
     // 状态设置方法
+    setSessionId,
     setHasUserMessage,
 
     // 会话操作方法

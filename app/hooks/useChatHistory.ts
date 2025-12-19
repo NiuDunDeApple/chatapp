@@ -145,8 +145,15 @@ export function useChatHistory(
 
   // 当 sessionId 变化时自动加载历史记录
   useEffect(() => {
+    // 如果 sessionId 为空，说明是新会话，不需要加载历史
+    if (!sessionId) {
+      onLoadMessages([])
+      onHasUserMessage(false)
+      return
+    }
+
     loadHistory(sessionId)
-  }, [sessionId, loadHistory])
+  }, [sessionId, loadHistory, onLoadMessages, onHasUserMessage])
 
   return { loadHistory }
 }
