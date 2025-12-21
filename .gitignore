@@ -37,6 +37,15 @@ yarn-error.log*
 .env*
 !.env.example
 
+# Google Cloud credentials
+config
+≈
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+!next.config.json
+
 # vercel
 .vercel
 
