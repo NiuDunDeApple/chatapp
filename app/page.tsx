@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useMemo, useState } from 'react';
+import { useRef, useMemo, useState, useEffect } from 'react';
+import type { CanvasArtifact } from './canvas/canvas-types';
 
 // 导入组件
 import SessionSidebar from './components/SessionSidebar';
@@ -10,12 +11,14 @@ import { ChatInput, type ChatInputHandle } from './components/ChatInput';
 import { BackgroundEffects } from './components/BackgroundEffects';
 import { Tool } from './components/ToolSelector';
 import { Model } from './components/ModelSelector';
+import { CanvasPanel } from './components/canvas/CanvasPanel';
 
 // 导入自定义 Hooks
 import { useChatMessages } from './hooks/useChatMessages';
 import { useSessionManager } from './hooks/useSessionManager';
 import { useChatHistory } from './hooks/useChatHistory';
 import { useSendMessage } from './hooks/useSendMessage';
+import { canvasStore } from './hooks/useCanvasArtifacts';
 
 // 导入工具配置
 import { toolsConfig } from './agent/config/tools.config';
@@ -36,6 +39,42 @@ import { toolsConfig } from './agent/config/tools.config';
  */
 export default function ChatPage() {
   const chatInputRef = useRef<ChatInputHandle>(null);
+
+  // Canvas Panel 状态
+  const [activeArtifact, setActiveArtifact] = useState<CanvasArtifact | null>(null);
+  const [isCanvasVisible, setIsCanvasVisible] = useState(false);
+
+  // 监听 canvas store 变化
+  useEffect(() => {
+    const unsubscribe = canvasStore.subscribe(() => {
+      const activeId = canvasStore.getActiveArtifactId();
+      const artifact = canvasStore.getActiveArtifact();
+      setActiveArtifact(artifact ?? null);
+      setIsCanvasVisible(canvasStore.getIsCanvasVisible());
+    });
+    return unsubscribe;
+  }, []);
+
+  // 处理关闭 Canvas Panel
+  const handleCloseCanvas = () => {
+    canvasStore.setIsCanvasVisible(false);
+    canvasStore.setActiveArtifactId(null);
+  };
+
+  // 处理代码更新
+  const handleUpdateCode = (messageId: string, artifactId: string, code: string) => {
+    const artifact = canvasStore.getArtifact(messageId, artifactId);
+    if (artifact) {
+      canvasStore.setArtifact(messageId, {
+        ...artifact,
+        code: {
+          ...artifact.code,
+          content: code,
+        },
+        updatedAt: new Date(),
+      });
+    }
+  };
 
   // ==================== 模型配置 ====================
   const [currentModel, setCurrentModel] = useState('google:gemini-2.5-flash');
@@ -202,37 +241,52 @@ export default function ChatPage() {
         onRename={renameSession}
       />
 
-      {/* 右侧主体内容区域 */}
-      <div className='flex-1 flex flex-col z-10 overflow-hidden relative h-full'>
-        {/* 顶部导航栏 - Moved inside right column */}
-        <ChatHeader />
+      {/* 右侧主体内容区域 - 支持左右分栏 */}
+      <div className={`flex-1 flex z-10 overflow-hidden relative h-full ${isCanvasVisible ? 'flex-row' : 'flex-col'}`}>
+        {/* 聊天区域 - 当 Canvas 可见时占据左侧 */}
+        <div className={`flex flex-col relative overflow-hidden h-full ${isCanvasVisible ? 'flex-1' : 'flex-1 w-full'}`}>
+          {/* 顶部导航栏 */}
+          <ChatHeader />
 
-        <div className='flex-1 flex flex-col relative overflow-hidden'>
-          <div
-            className='flex-1 overflow-y-auto scrollbar-hide scroll-smooth flex flex-col z-10 pb-32'
-            id='chat-container'
-          >
-            {/* 消息列表 */}
-            <MessageList
-              messages={messages}
-              isLoading={isLoading}
-              onSuggestionClick={handleSuggestionClick}
-            />
-          </div>
+          <div className='flex-1 flex flex-col relative overflow-hidden'>
+            <div
+              className='flex-1 overflow-y-auto scrollbar-hide scroll-smooth flex flex-col z-10 pb-32'
+              id='chat-container'
+            >
+              {/* 消息列表 */}
+              <MessageList
+                messages={messages}
+                isLoading={isLoading}
+                onSuggestionClick={handleSuggestionClick}
+              />
+            </div>
 
-          {/* 消息输入框 */}
-          <div className='absolute bottom-8 left-0 right-0 px-4 md:px-8 flex justify-center z-30'>
-            <ChatInput
-              ref={chatInputRef}
-              onSend={sendMessage}
-              disabled={isLoading}
-              availableTools={availableTools}
-              availableModels={availableModels}
-              currentModel={currentModel}
-              onModelChange={setCurrentModel}
-            />
+            {/* 消息输入框 */}
+            <div className='absolute bottom-8 left-0 right-0 px-4 md:px-8 flex justify-center z-30'>
+              <ChatInput
+                ref={chatInputRef}
+                onSend={sendMessage}
+                disabled={isLoading}
+                availableTools={availableTools}
+                availableModels={availableModels}
+                currentModel={currentModel}
+                onModelChange={setCurrentModel}
+              />
+            </div>
           </div>
         </div>
+
+        {/* Canvas 面板 - 当可见时占据右侧 */}
+        {isCanvasVisible && (
+          <div className='w-[600px] lg:w-[800px] shrink-0 border-l border-gray-200 dark:border-gray-700'>
+            <CanvasPanel
+              artifact={activeArtifact}
+              isVisible={isCanvasVisible}
+              onClose={handleCloseCanvas}
+              onUpdateCode={handleUpdateCode}
+            />
+          </div>
+        )}
       </div>
     </main>
   );

@@ -1,5 +1,7 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import type { Message, ToolCall } from '../components/MessageBubble'
+import { getCanvasParser, type CanvasArtifactParser } from '../canvas/CanvasArtifactParser'
+import { canvasStore } from './useCanvasArtifacts'
 
 /**
  * 消息发送 Hook 的参数接口
@@ -50,6 +52,72 @@ export function useSendMessage({
   updateToolResult,
   updateToolError
 }: UseSendMessageParams) {
+  // Canvas 解析器实例
+  const parserRef = useRef<CanvasArtifactParser | undefined>(getCanvasParser())
+
+  // 设置解析器回调（只设置一次）
+  if (parserRef.current) {
+    parserRef.current.setCallbacks({
+      onArtifactStart: (metadata) => {
+        console.log('Canvas Artifact 开始:', metadata)
+        canvasStore.setArtifact(metadata.messageId, {
+          id: metadata.id,
+          type: metadata.type,
+          title: metadata.title,
+          code: { language: 'jsx', content: '' },
+          status: 'creating',
+          isStreaming: true,
+          messageId: metadata.messageId,
+          sessionId: sessionId,
+          currentVersion: 1,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+      },
+      onCodeComplete: (code) => {
+        console.log('Canvas 代码完成:', code.language, code.content.slice(0, 50))
+        // 更新当前正在构建的 artifact
+        const pendingArtifactId = parserRef.current?.getPendingArtifact(sessionId)
+        if (pendingArtifactId) {
+          const artifact = canvasStore.getArtifact(sessionId, pendingArtifactId.id)
+          if (artifact) {
+            canvasStore.setArtifact(sessionId, {
+              ...artifact,
+              code,
+              status: 'ready',
+              isStreaming: false,
+              updatedAt: new Date(),
+            })
+          }
+        }
+      },
+      onArtifactComplete: (artifact) => {
+        console.log('Canvas Artifact 完成:', artifact)
+        // 更新 store
+        const existing = canvasStore.getArtifact(artifact.messageId, artifact.id)
+        const currentVersion = existing ? existing.currentVersion + 1 : 1
+        canvasStore.setArtifact(artifact.messageId, {
+          id: artifact.id,
+          type: artifact.type,
+          title: artifact.title,
+          code: artifact.code,
+          config: artifact.config,
+          status: 'ready',
+          isStreaming: false,
+          messageId: artifact.messageId,
+          sessionId: sessionId,
+          currentVersion,
+          createdAt: existing?.createdAt || new Date(),
+          updatedAt: new Date(),
+        })
+      },
+      onError: (error) => {
+        console.error('Canvas 解析错误:', error)
+      },
+    })
+    // 清除引用避免重复设置
+    parserRef.current = undefined
+  }
 
   /**
    * 发送消息并处理响应
@@ -146,6 +214,10 @@ export function useSendMessage({
       const decoder = new TextDecoder()
       let buffer = ''  // 缓冲区,处理跨块的 JSON
       let newSessionId: string | null = null // 记录新创建的会话 ID
+      let canvasFullContent = ''  // Canvas 解析用的完整内容缓冲
+
+      // 获取 Canvas 解析器实例
+      const canvasParser = getCanvasParser()
 
       // 6. 逐块读取响应流
       while (true) {
@@ -175,6 +247,11 @@ export function useSendMessage({
               }
               // 处理内容片段
               else if (data.type === 'chunk' && data.content) {
+                // Canvas 解析：累积内容并解析
+                canvasFullContent += data.content
+                canvasParser.parse(assistantMessage.id!, data.content)
+
+                // 正常更新消息内容
                 updateMessageContent(assistantMessage.id!, data.content)
               }
               // 处理工具调用

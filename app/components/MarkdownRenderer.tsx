@@ -6,19 +6,53 @@ import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
 import rehypeRaw from 'rehype-raw'
 import 'highlight.js/styles/github-dark.css'
+import { CanvasTitleCard, CanvasTitleCardSkeleton } from './canvas/CanvasTitleCard'
+import { canvasStore } from '../hooks/useCanvasArtifacts'
 
 interface MarkdownRendererProps {
   content: string
   className?: string
+  messageId?: string
 }
 
-export function MarkdownRenderer({ content, className = '' }: MarkdownRendererProps) {
+export function MarkdownRenderer({ content, className = '', messageId }: MarkdownRendererProps) {
+  // 处理 canvasArtifact 标签的自定义渲染
+  const handleOpenArtifact = React.useCallback((artifactId: string) => {
+    canvasStore.setActiveArtifactId(artifactId);
+    canvasStore.setIsCanvasVisible(true);
+  }, []);
+
+  // 获取 artifact 数据
+  const getArtifactData = React.useCallback((artifactId: string) => {
+    if (!messageId) return undefined;
+    return canvasStore.getArtifact(messageId, artifactId);
+  }, [messageId]);
+
   return (
-    <div className={`markdown-body ${className} max-w-full overflow-hidden`}>
+    <div className={`markdown-body ${className} w-full`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeHighlight, rehypeRaw]}
         components={{
+          // 自定义 canvasArtifact 标签渲染
+          // @ts-ignore - 自定义 HTML 标签
+          canvasartifact: ({ node, ...props }: any) => {
+            const artifactId = props.id;
+            const artifact = getArtifactData(artifactId);
+
+            if (!artifact) {
+              // 显示骨架屏（正在生成中）
+              return <CanvasTitleCardSkeleton title={props.title} />;
+            }
+
+            return (
+              <CanvasTitleCard
+                key={artifactId}
+                artifact={artifact}
+                onOpen={handleOpenArtifact}
+              />
+            );
+          },
           // 代码块强制不超出容器宽度
           code({ node, inline, className, children, ...props }: any) {
             if (!inline) {
