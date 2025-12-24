@@ -5,7 +5,7 @@ import {
   START,
   END
 } from '@langchain/langgraph';
-import { HumanMessage, AIMessage } from '@langchain/core/messages';
+import { HumanMessage, AIMessage, SystemMessage } from '@langchain/core/messages';
 import { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
 import path from 'path';
@@ -13,6 +13,7 @@ import Database from 'better-sqlite3';
 import { initSessionTable } from './db';
 import { createModel } from './utils/models';
 import { createLangChainTools } from './utils/tools';
+import { getCanvasSystemPrompt } from '../canvas/canvas-prompt';
 
 const dbPath = path.resolve(process.cwd(), 'chat_history.db');
 export const db = new Database(dbPath);
@@ -39,9 +40,15 @@ function createWorkflow(modelId?: string, toolIds?: string[]) {
 
   // 聊天节点：处理用户输入并生成回复
   async function chatbotNode(state: typeof MessagesAnnotation.State) {
-
     try {
-      const response = await modelWithTools.invoke(state.messages);
+      // 注入 Canvas System Prompt
+      const canvasSystemPrompt = getCanvasSystemPrompt();
+      const systemMessage = new SystemMessage(canvasSystemPrompt);
+
+      // 将系统消息添加到消息数组开头
+      const messagesWithSystem = [systemMessage, ...state.messages];
+
+      const response = await modelWithTools.invoke(messagesWithSystem);
       console.log('模型响应成功，类型:', response._getType?.());
       return { messages: [response] };
     } catch (error) {
