@@ -6,9 +6,10 @@
 
 /**
  * Artifact 类型（决定如何执行）
- * 当前版本仅支持 React
+ * react: React 组件
+ * component: 通用组件别名（等同于 react）
  */
-export type CanvasType = 'react';
+export type CanvasType = 'react' | 'component';
 
 /**
  * 代码语言（语法高亮）
@@ -124,6 +125,14 @@ export interface ParserCallbacks {
     type: CanvasType;
     title: string;
     messageId: string;
+  }) => void;
+
+  // 代码流式更新（代码内容累积时，实时触发）
+  onCodeUpdate?: (data: {
+    messageId: string;
+    artifactId: string;
+    language: CanvasLanguage;
+    content: string;  // 当前累积的代码
   }) => void;
 
   // 代码完成（检测到 </canvasCode>）

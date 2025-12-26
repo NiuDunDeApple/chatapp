@@ -164,6 +164,7 @@ export function useCanvasArtifacts() {
 
   /**
    * 完成 artifact（检测到 </canvasArtifact>）
+   * 同时异步保存到数据库
    */
   const completeArtifact = useCallback((messageId: string, artifactId: string) => {
     setArtifacts(prev => {
@@ -182,9 +183,35 @@ export function useCanvasArtifacts() {
       };
       messageArtifacts.set(artifactId, updated);
 
+      // 异步保存到数据库
+      saveArtifactToDb(updated).catch(err => {
+        console.error('Failed to save artifact to database:', err);
+      });
+
       return newMap;
     });
   }, []);
+
+  /**
+   * 保存 artifact 到数据库（通过 API）
+   */
+  async function saveArtifactToDb(artifact: CanvasArtifact) {
+    await fetch('/api/artifacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: artifact.id,
+        messageId: artifact.messageId,
+        sessionId: artifact.sessionId,
+        title: artifact.title,
+        type: artifact.type,
+        codeContent: artifact.code.content,
+        codeLanguage: artifact.code.language,
+        status: artifact.status,
+        currentVersion: artifact.currentVersion,
+      }),
+    });
+  }
 
   /**
    * 更新 artifact 属性
@@ -378,6 +405,7 @@ class CanvasStore {
   private artifacts: Map<string, Map<string, CanvasArtifact>> = new Map();
   private activeArtifactId: string | null = null;
   private isCanvasVisible = false;
+  private initialTab: 'editor' | 'preview' = 'preview'; // Canvas 打开时的初始标签页
   private listeners: Set<() => void> = new Set();
 
   subscribe(listener: () => void): () => void {
@@ -429,9 +457,20 @@ class CanvasStore {
     return this.isCanvasVisible;
   }
 
-  setIsCanvasVisible(visible: boolean): void {
+  setIsCanvasVisible(visible: boolean, initialTab?: 'editor' | 'preview'): void {
     this.isCanvasVisible = visible;
+    if (visible && initialTab) {
+      this.initialTab = initialTab;
+    }
     this.notify();
+  }
+
+  getInitialTab(): 'editor' | 'preview' {
+    return this.initialTab;
+  }
+
+  resetInitialTab(): void {
+    this.initialTab = 'preview';
   }
 
   clear(): void {
@@ -531,3 +570,6 @@ class CanvasStore {
 
 // 全局单例
 export const canvasStore = new CanvasStore();
+
+
+(window as any).canvasStore = canvasStore

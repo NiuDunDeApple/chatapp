@@ -8,9 +8,10 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, Copy, Download, Play, RotateCcw } from 'lucide-react';
+import { X, Copy, Download } from 'lucide-react';
 import type { CanvasArtifact, CanvasStatus } from '../../canvas/canvas-types';
 import { CodePreviewPanel } from './CodePreviewPanel';
+import { canvasStore } from '../../hooks/useCanvasArtifacts';
 
 interface CanvasPanelProps {
   artifact: CanvasArtifact | null;
@@ -32,6 +33,32 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
       setCode(artifact.code.content);
     }
   }, [artifact]);
+
+  // 当 Canvas 面板打开时，使用 store 中设置的初始标签页
+  useEffect(() => {
+    if (isVisible) {
+      const initialTab = canvasStore.getInitialTab();
+      console.log('🎯 Canvas 面板打开，设置初始标签页:', initialTab);
+      setActiveTab(initialTab);
+      // 重置为默认值，避免影响下次打开
+      canvasStore.resetInitialTab();
+    }
+  }, [isVisible]);
+
+  // 根据 artifact 的流式状态自动切换标签页
+  useEffect(() => {
+    if (!artifact) return;
+
+    if (artifact.isStreaming) {
+      // 流式生成中：保持在代码编辑器，实时展示代码更新
+      console.log('📝 代码生成中，保持在编辑器视图');
+      setActiveTab('editor');
+    } else if (artifact.status === 'ready') {
+      // 生成完成：自动切换到预览页面
+      console.log('🎬 代码生成完成，切换到预览视图');
+      setActiveTab('preview');
+    }
+  }, [artifact?.isStreaming, artifact?.status]);
 
   // 处理代码变更
   const handleCodeChange = useCallback((newCode: string) => {
@@ -76,20 +103,6 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
     a.click();
     URL.revokeObjectURL(url);
   }, [artifact, code]);
-
-  // 重置代码
-  const handleReset = useCallback(() => {
-    if (artifact?.code?.content) {
-      setCode(artifact.code.content);
-    }
-  }, [artifact]);
-
-  // 重新运行
-  const handleRerun = useCallback(() => {
-    setExecutionError('');
-    setConsoleOutput([]);
-    setExecutionStatus('ready');
-  }, []);
 
   // ESC 键关闭
   useEffect(() => {
@@ -175,20 +188,6 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
           </button>
         </div>
         <div className="flex items-center gap-1">
-          <button
-            onClick={handleRerun}
-            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-            title="重新运行"
-          >
-            <Play className="w-4 h-4 text-slate-400" />
-          </button>
-          <button
-            onClick={handleReset}
-            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-            title="重置代码"
-          >
-            <RotateCcw className="w-4 h-4 text-slate-400" />
-          </button>
           <button
             onClick={handleCopy}
             className="p-2 hover:bg-white/10 rounded-lg transition-colors"

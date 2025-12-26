@@ -13,7 +13,7 @@ import Database from 'better-sqlite3';
 import { initSessionTable } from './db';
 import { createModel } from './utils/models';
 import { createLangChainTools } from './utils/tools';
-import { getCanvasSystemPrompt } from '../canvas/canvas-prompt';
+import { getCanvasSystemPrompt, generateArtifactId } from '../canvas/canvas-prompt';
 
 const dbPath = path.resolve(process.cwd(), 'chat_history.db');
 export const db = new Database(dbPath);
@@ -41,8 +41,11 @@ function createWorkflow(modelId?: string, toolIds?: string[]) {
   // 聊天节点：处理用户输入并生成回复
   async function chatbotNode(state: typeof MessagesAnnotation.State) {
     try {
-      // 注入 Canvas System Prompt
-      const canvasSystemPrompt = getCanvasSystemPrompt();
+      // 为每次对话生成唯一的 artifact ID
+      const artifactId = generateArtifactId();
+
+      // 注入 Canvas System Prompt（包含生成的 artifact ID）
+      const canvasSystemPrompt = getCanvasSystemPrompt(artifactId);
       const systemMessage = new SystemMessage(canvasSystemPrompt);
 
       // 将系统消息添加到消息数组开头

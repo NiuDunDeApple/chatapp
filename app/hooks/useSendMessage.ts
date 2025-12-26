@@ -1,7 +1,8 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useMemo } from 'react'
 import type { Message, ToolCall } from '../components/MessageBubble'
-import { getCanvasParser, type CanvasArtifactParser } from '../canvas/CanvasArtifactParser'
+import { getCanvasParser } from '../canvas/CanvasArtifactParser'
 import { canvasStore } from './useCanvasArtifacts'
+import type { CanvasArtifact } from '../canvas/canvas-types'
 
 /**
  * 消息发送 Hook 的参数接口
@@ -37,6 +38,37 @@ interface UseSendMessageParams {
  * - { type: 'end' } - 流结束
  * - { type: 'error', message: '...' } - 错误信息
  */
+
+/**
+ * 保存 artifact 到数据库（通过 API）
+ */
+async function saveArtifactToDb(artifact: CanvasArtifact) {
+  try {
+    const response = await fetch('/api/artifacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: artifact.id,
+        messageId: artifact.messageId,
+        sessionId: artifact.sessionId,
+        title: artifact.title,
+        type: artifact.type,
+        codeContent: artifact.code.content,
+        codeLanguage: artifact.code.language,
+        status: artifact.status,
+        currentVersion: artifact.currentVersion,
+      }),
+    })
+    if (!response.ok) {
+      console.error('保存 artifact 失败:', await response.text())
+    } else {
+      console.log('✅ Artifact 已保存到数据库:', artifact.id)
+    }
+  } catch (error) {
+    console.error('保存 artifact 到数据库时出错:', error)
+  }
+}
+
 export function useSendMessage({
   sessionId,
   setSessionId,
@@ -52,14 +84,17 @@ export function useSendMessage({
   updateToolResult,
   updateToolError
 }: UseSendMessageParams) {
-  // Canvas 解析器实例
-  const parserRef = useRef<CanvasArtifactParser | undefined>(getCanvasParser())
+  // 使用 useMemo 创建 Canvas 解析器实例并设置回调（只初始化一次）
+  const canvasParser = useMemo(() => {
+    console.log('[useSendMessage] 🏗️ 创建 Canvas 解析器实例并设置回调')
 
-  // 设置解析器回调（只设置一次）
-  if (parserRef.current) {
-    parserRef.current.setCallbacks({
+    const parser = getCanvasParser()
+
+    parser.setCallbacks({
       onArtifactStart: (metadata) => {
-        console.log('Canvas Artifact 开始:', metadata)
+        console.log('[CanvasCallback] 🎨 onArtifactStart 触发:', metadata)
+
+        // 创建 artifact 数据
         canvasStore.setArtifact(metadata.messageId, {
           id: metadata.id,
           type: metadata.type,
@@ -73,51 +108,82 @@ export function useSendMessage({
           createdAt: new Date(),
           updatedAt: new Date(),
         })
+
+        // 自动打开右侧 Canvas 面板并激活当前 artifact（打开到编辑器模式）
+        console.log('[CanvasCallback] 🚀 自动打开 Canvas 面板到编辑器模式，激活 artifact:', metadata.id)
+        canvasStore.setActiveArtifactId(metadata.id)
+        canvasStore.setIsCanvasVisible(true, 'editor') // 🎯 打开到编辑器模式
       },
-      onCodeComplete: (code) => {
-        console.log('Canvas 代码完成:', code.language, code.content.slice(0, 50))
-        // 更新当前正在构建的 artifact
-        const pendingArtifactId = parserRef.current?.getPendingArtifact(sessionId)
-        if (pendingArtifactId) {
-          const artifact = canvasStore.getArtifact(sessionId, pendingArtifactId.id)
-          if (artifact) {
-            canvasStore.setArtifact(sessionId, {
-              ...artifact,
-              code,
-              status: 'ready',
-              isStreaming: false,
-              updatedAt: new Date(),
-            })
-          }
+
+      onCodeUpdate: (data) => {
+        console.log('[CanvasCallback] 🔄 onCodeUpdate 触发:', {
+          artifactId: data.artifactId,
+          contentLength: data.content.length,
+          preview: data.content.slice(0, 50),
+        })
+
+        // 🔥 实时更新代码内容（流式累积）
+        const artifact = canvasStore.getArtifact(data.messageId, data.artifactId)
+        if (artifact) {
+          canvasStore.setArtifact(data.messageId, {
+            ...artifact,
+            code: {
+              language: data.language,
+              content: data.content,
+            },
+            updatedAt: new Date(),
+          })
         }
       },
+
+      onCodeComplete: (data) => {
+        console.log('[CanvasCallback] ✅ onCodeComplete 触发:', {
+          language: data.language,
+          contentLength: data.content.length,
+          preview: data.content.slice(0, 50),
+        })
+        // onCodeComplete 已经被 onArtifactComplete 取代
+        // 这里不再需要更新，避免重复
+      },
+
       onArtifactComplete: (artifact) => {
-        console.log('Canvas Artifact 完成:', artifact)
+        console.log('[CanvasCallback] 🎉 onArtifactComplete 触发:', {
+          id: artifact.id,
+          title: artifact.title,
+          type: artifact.type,
+          codeLength: artifact.code.content.length,
+        })
         // 更新 store
         const existing = canvasStore.getArtifact(artifact.messageId, artifact.id)
         const currentVersion = existing ? existing.currentVersion + 1 : 1
-        canvasStore.setArtifact(artifact.messageId, {
+        const updatedArtifact = {
           id: artifact.id,
           type: artifact.type,
           title: artifact.title,
           code: artifact.code,
           config: artifact.config,
-          status: 'ready',
+          status: 'ready' as const,
           isStreaming: false,
           messageId: artifact.messageId,
           sessionId: sessionId,
           currentVersion,
           createdAt: existing?.createdAt || new Date(),
           updatedAt: new Date(),
-        })
+        }
+        canvasStore.setArtifact(artifact.messageId, updatedArtifact)
+
+        // 保存到数据库
+        console.log('[CanvasCallback] 💾 准备保存 Artifact 到数据库:', artifact.id)
+        saveArtifactToDb(updatedArtifact)
       },
+
       onError: (error) => {
-        console.error('Canvas 解析错误:', error)
+        console.error('[CanvasCallback] ❌ onError 触发:', error)
       },
     })
-    // 清除引用避免重复设置
-    parserRef.current = undefined
-  }
+
+    return parser
+  }, []) // 空依赖数组，只初始化一次
 
   /**
    * 发送消息并处理响应
@@ -216,8 +282,11 @@ export function useSendMessage({
       let newSessionId: string | null = null // 记录新创建的会话 ID
       let canvasFullContent = ''  // Canvas 解析用的完整内容缓冲
 
-      // 获取 Canvas 解析器实例
-      const canvasParser = getCanvasParser()
+      // 获取 Canvas 解析器实例（使用 useMemo 中创建的实例）
+      console.log('[StreamHandler] 🔧 使用解析器实例:', {
+        parserExists: !!canvasParser,
+        hasCallbacks: !!(canvasParser as any).callbacks,
+      })
 
       // 6. 逐块读取响应流
       while (true) {
@@ -236,7 +305,6 @@ export function useSendMessage({
           if (line.trim()) {
             try {
               const data = JSON.parse(line)
-              console.log("%c Line:165 🍞 data", "color:#33a5ff", data);
 
               // 处理新会话 ID
               if (data.type === 'session' && data.thread_id) {
@@ -249,6 +317,14 @@ export function useSendMessage({
               else if (data.type === 'chunk' && data.content) {
                 // Canvas 解析：累积内容并解析
                 canvasFullContent += data.content
+
+                console.log('[StreamHandler] 📦 收到 chunk，开始解析:', {
+                  messageId: assistantMessage.id,
+                  chunkLength: data.content.length,
+                  totalLength: canvasFullContent.length,
+                  preview: data.content.slice(0, 30),
+                })
+
                 canvasParser.parse(assistantMessage.id!, data.content)
 
                 // 正常更新消息内容

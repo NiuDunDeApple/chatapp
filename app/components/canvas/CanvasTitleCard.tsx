@@ -8,7 +8,7 @@
 'use client';
 
 import React from 'react';
-import { FileCode, ChevronRight } from 'lucide-react';
+import { FileCode, ChevronRight, ExternalLink } from 'lucide-react';
 import type { CanvasArtifact } from '../../canvas/canvas-types';
 
 interface CanvasTitleCardProps {
@@ -19,6 +19,11 @@ interface CanvasTitleCardProps {
 export function CanvasTitleCard({ artifact, onOpen }: CanvasTitleCardProps) {
   const handleClick = () => {
     onOpen(artifact.id);
+  };
+
+  const handleOpenInNewTab = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    window.open(`/artifact/${artifact.id}`, '_blank');
   };
 
   return (
@@ -49,8 +54,18 @@ export function CanvasTitleCard({ artifact, onOpen }: CanvasTitleCardProps) {
           </p>
         </div>
 
-        {/* 状态指示 */}
+        {/* 状态指示和操作按钮 */}
         <div className="flex items-center gap-2">
+          {/* 独立页面按钮 */}
+          {!artifact.isStreaming && (
+            <button
+              onClick={handleOpenInNewTab}
+              className="p-1.5 hover:bg-white/10 rounded-lg transition-colors"
+              title="在新标签页打开"
+            >
+              <ExternalLink className="w-4 h-4 text-slate-500 hover:text-blue-300" />
+            </button>
+          )}
           {artifact.isStreaming ? (
             <div className="flex items-center gap-1 text-blue-300">
               <div className="w-2 h-2 bg-blue-400 rounded-full animate-pulse" />

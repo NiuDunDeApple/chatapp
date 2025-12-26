@@ -77,7 +77,22 @@ export default function ChatPage() {
   };
 
   // ==================== 模型配置 ====================
-  const [currentModel, setCurrentModel] = useState('google:gemini-2.5-flash');
+  // 从 localStorage 读取保存的模型,如果没有则使用默认值
+  const [currentModel, setCurrentModel] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const savedModel = localStorage.getItem('selectedModel');
+      return savedModel || 'google:gemini-3-flash-preview';
+    }
+    return 'google:gemini-3-flash-preview';
+  });
+
+  // 当模型切换时保存到 localStorage
+  const handleModelChange = (modelId: string) => {
+    setCurrentModel(modelId);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('selectedModel', modelId);
+    }
+  };
 
   // 可用的模型列表（支持多个提供商）
   // 模型 ID 格式：provider:modelName
@@ -270,7 +285,7 @@ export default function ChatPage() {
                 availableTools={availableTools}
                 availableModels={availableModels}
                 currentModel={currentModel}
-                onModelChange={setCurrentModel}
+                onModelChange={handleModelChange}
               />
             </div>
           </div>

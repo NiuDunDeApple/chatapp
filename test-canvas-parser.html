@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Canvas Parser 测试</title>
+  <style>
+    body {
+      font-family: monospace;
+      padding: 20px;
+      background: #1a1a1a;
+      color: #fff;
+    }
+    .log {
+      background: #2a2a2a;
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 5px;
+      border-left: 3px solid #4a9eff;
+    }
+    button {
+      padding: 10px 20px;
+      margin: 5px;
+      background: #4a9eff;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #3a7edf;
+    }
+    #output {
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Canvas Parser 日志测试</h1>
+  <p>打开浏览器控制台，然后点击按钮测试</p>
+
+  <div>
+    <button onclick="testParser()">测试解析器</button>
+    <button onclick="clearLogs()">清空日志</button>
+  </div>
+
+  <div id="output"></div>
+
+  <script>
+    // 模拟解析器
+    function log(message, data) {
+      const output = document.getElementById('output');
+      const logDiv = document.createElement('div');
+      logDiv.className = 'log';
+      logDiv.textContent = `${message}: ${JSON.stringify(data, null, 2)}`;
+      output.appendChild(logDiv);
+      console.log(message, data);
+    }
+
+    function testParser() {
+      log('🚀 开始测试', { timestamp: new Date().toISOString() });
+
+      // 模拟流式内容
+      const chunks = [
+        '这是一个测试。\n\n',
+        '<canvasArtifact id="test-demo" type="react" title="测试组件">',
+        '\n<canvasCode language="jsx">',
+        '\nimport React from "react";',
+        '\n\nexport default function Test() {',
+        '\n  return <div>Hello World</div>;',
+        '\n}',
+        '\n</canvasCode>',
+        '\n</canvasArtifact>'
+      ];
+
+      let fullContent = '';
+
+      chunks.forEach((chunk, index) => {
+        setTimeout(() => {
+          fullContent += chunk;
+          log(`📦 Chunk ${index + 1}`, {
+            chunk: chunk.replace(/\n/g, '\\n'),
+            length: chunk.length,
+            totalLength: fullContent.length
+          });
+
+          // 模拟检测标签
+          if (chunk.includes('<canvasArtifact')) {
+            log('🎨 检测到 Artifact 开始标签', { found: true });
+            log('🔍 准备触发回调', { callbackExists: true });
+            log('[CanvasCallback] 🎨 onArtifactStart 触发', {
+              id: 'test-demo',
+              type: 'react',
+              title: '测试组件'
+            });
+          }
+
+          if (chunk.includes('<canvasCode')) {
+            log('📝 检测到 Code 开始标签', { language: 'jsx' });
+          }
+
+          if (chunk.includes('import') || chunk.includes('export')) {
+            log('🔄 实时更新代码内容', {
+              contentLength: fullContent.length,
+              preview: chunk.slice(0, 30)
+            });
+            log('[CanvasCallback] 🔄 onCodeUpdate 触发', {
+              contentLength: fullContent.length
+            });
+          }
+
+          if (chunk.includes('</canvasCode>')) {
+            log('✅ Code 标签结束', { success: true });
+            log('[CanvasCallback] ✅ onCodeComplete 触发', {
+              language: 'jsx'
+            });
+          }
+
+          if (chunk.includes('</canvasArtifact>')) {
+            log('🎉 Artifact 解析完成', { success: true });
+            log('[CanvasCallback] 🎉 onArtifactComplete 触发', {
+              id: 'test-demo',
+              title: '测试组件'
+            });
+            log('[CanvasCallback] 💾 准备保存 Artifact 到数据库', {
+              id: 'test-demo'
+            });
+          }
+        }, index * 500);
+      });
+    }
+
+    function clearLogs() {
+      document.getElementById('output').innerHTML = '';
+      console.clear();
+    }
+
+    // 页面加载时显示说明
+    log('ℹ️ 页面已加载', {
+      message: '点击"测试解析器"按钮开始测试',
+      filter: '在控制台中输入 [Canvas 来过滤日志'
+    });
+  </script>
+</body>
+</html>

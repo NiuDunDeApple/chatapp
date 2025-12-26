@@ -1,32 +1,51 @@
-'use client'
+'use client';
 
-import React from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import rehypeHighlight from 'rehype-highlight'
-import rehypeRaw from 'rehype-raw'
-import 'highlight.js/styles/github-dark.css'
-import { CanvasTitleCard, CanvasTitleCardSkeleton } from './canvas/CanvasTitleCard'
-import { canvasStore } from '../hooks/useCanvasArtifacts'
+import React from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import rehypeHighlight from 'rehype-highlight';
+import rehypeRaw from 'rehype-raw';
+import 'highlight.js/styles/github-dark.css';
+import { CanvasTitleCard } from './canvas/CanvasTitleCard';
+import { canvasStore } from '../hooks/useCanvasArtifacts';
 
 interface MarkdownRendererProps {
-  content: string
-  className?: string
-  messageId?: string
+  content: string;
+  className?: string;
+  messageId?: string;
 }
 
-export function MarkdownRenderer({ content, className = '', messageId }: MarkdownRendererProps) {
+export function MarkdownRenderer({
+  content,
+  className = '',
+  messageId,
+}: MarkdownRendererProps) {
+  // 订阅 canvasStore 变化以触发重新渲染
+  const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
+
+  React.useEffect(() => {
+    // 订阅 store 变化
+    const unsubscribe = canvasStore.subscribe(() => {
+      forceUpdate();
+    });
+    return unsubscribe;
+  }, []);
+
   // 处理 canvasArtifact 标签的自定义渲染
   const handleOpenArtifact = React.useCallback((artifactId: string) => {
+    console.log('🎯 打开 Canvas 预览，artifact:', artifactId);
     canvasStore.setActiveArtifactId(artifactId);
-    canvasStore.setIsCanvasVisible(true);
+    canvasStore.setIsCanvasVisible(true, 'preview'); // 点击卡片打开到预览模式
   }, []);
 
   // 获取 artifact 数据
-  const getArtifactData = React.useCallback((artifactId: string) => {
-    if (!messageId) return undefined;
-    return canvasStore.getArtifact(messageId, artifactId);
-  }, [messageId]);
+  const getArtifactData = React.useCallback(
+    (artifactId: string) => {
+      if (!messageId) return undefined;
+      return canvasStore.getArtifact(messageId, artifactId);
+    },
+    [messageId]
+  );
 
   return (
     <div className={`markdown-body ${className} w-full`}>
@@ -40,15 +59,25 @@ export function MarkdownRenderer({ content, className = '', messageId }: Markdow
             const artifactId = props.id;
             const artifact = getArtifactData(artifactId);
 
-            if (!artifact) {
-              // 显示骨架屏（正在生成中）
-              return <CanvasTitleCardSkeleton title={props.title} />;
-            }
+            // 优先使用 store 中的完整数据，如果没有则使用标签属性创建临时对象
+            const displayArtifact = artifact || {
+              id: artifactId,
+              type: props.type || 'component',
+              title: props.title || '未命名组件',
+              code: { language: 'jsx', content: '' },
+              status: 'creating',
+              isStreaming: true,
+              messageId: messageId || '',
+              sessionId: '',
+              currentVersion: 1,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            };
 
             return (
               <CanvasTitleCard
                 key={artifactId}
-                artifact={artifact}
+                artifact={displayArtifact}
                 onOpen={handleOpenArtifact}
               />
             );
@@ -57,16 +86,19 @@ export function MarkdownRenderer({ content, className = '', messageId }: Markdow
           code({ node, inline, className, children, ...props }: any) {
             if (!inline) {
               return (
-                <div className="rounded-md overflow-hidden">
+                <div className='rounded-md overflow-hidden'>
                   <code
                     className={`${className} block break-words whitespace-pre-wrap`}
-                    style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
+                    style={{
+                      wordBreak: 'break-word',
+                      overflowWrap: 'break-word',
+                    }}
                     {...props}
                   >
                     {children}
                   </code>
                 </div>
-              )
+              );
             }
             return (
               <code
@@ -76,21 +108,21 @@ export function MarkdownRenderer({ content, className = '', messageId }: Markdow
               >
                 {children}
               </code>
-            )
+            );
           },
           // 表格使用固定布局，防止溢出
           table({ node, children, ...props }: any) {
             return (
-              <div className="overflow-hidden">
+              <div className='overflow-hidden'>
                 <table
-                  className="table-fixed w-full"
+                  className='table-fixed w-full'
                   style={{ tableLayout: 'fixed', wordBreak: 'break-word' }}
                   {...props}
                 >
                   {children}
                 </table>
               </div>
-            )
+            );
           },
           // 表格单元格强制换行
           th({ node, children, ...props }: any) {
@@ -101,7 +133,7 @@ export function MarkdownRenderer({ content, className = '', messageId }: Markdow
               >
                 {children}
               </th>
-            )
+            );
           },
           td({ node, children, ...props }: any) {
             return (
@@ -111,10 +143,31 @@ export function MarkdownRenderer({ content, className = '', messageId }: Markdow
               >
                 {children}
               </td>
-            )
+            );
           },
           // 其他文本元素也强制换行
           p({ node, children, ...props }: any) {
+            // 检查是否包含 canvasartifact 子元素
+            // 如果包含，使用 div 替代 p 以避免 HTML 嵌套错误
+            const hasCanvasArtifact = node?.children?.some(
+              (child: any) =>
+                child.type === 'element' && child.tagName === 'canvasartifact'
+            );
+
+            if (hasCanvasArtifact) {
+              return (
+                <div
+                  style={{
+                    wordBreak: 'break-word',
+                    overflowWrap: 'break-word',
+                  }}
+                  {...props}
+                >
+                  {children}
+                </div>
+              );
+            }
+
             return (
               <p
                 style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
@@ -122,7 +175,7 @@ export function MarkdownRenderer({ content, className = '', messageId }: Markdow
               >
                 {children}
               </p>
-            )
+            );
           },
           h1({ node, children, ...props }: any) {
             return (
@@ -132,7 +185,7 @@ export function MarkdownRenderer({ content, className = '', messageId }: Markdow
               >
                 {children}
               </h1>
-            )
+            );
           },
           h2({ node, children, ...props }: any) {
             return (
@@ -142,7 +195,7 @@ export function MarkdownRenderer({ content, className = '', messageId }: Markdow
               >
                 {children}
               </h2>
-            )
+            );
           },
           h3({ node, children, ...props }: any) {
             return (
@@ -152,12 +205,12 @@ export function MarkdownRenderer({ content, className = '', messageId }: Markdow
               >
                 {children}
               </h3>
-            )
+            );
           },
         }}
       >
         {content}
       </ReactMarkdown>
     </div>
-  )
+  );
 }

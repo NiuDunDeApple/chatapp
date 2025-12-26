@@ -233,24 +233,56 @@ function generateIframeHTML(code: string, icons: string[] = []): string {
     // 图标组件
     ${iconComponents}
 
-    // 用户代码
-    ${code.replace(/export default/g, 'const UserComponent =')}
+    // 用户代码处理
+    try {
+      // 原始用户代码
+      const originalCode = ${JSON.stringify(code)};
 
-    // 包装组件，在渲染完成后通知父窗口
-    const WrappedComponent = () => {
-      useEffect(() => {
-        // 延迟发送 ready 消息，确保组件已完全渲染
-        setTimeout(() => {
-          window.parent.postMessage({ type: 'canvas:ready' }, '*');
-        }, 100);
-      }, []);
+      // 替换 export default 为 window.UserComponent
+      const userCode = originalCode.replace(/export default/g, 'window.UserComponent =');
 
-      return React.createElement(UserComponent);
-    };
+      // 检查是否有 UserComponent 被定义
+      if (!userCode.includes('window.UserComponent')) {
+        throw new Error('代码必须包含 "export default" 语句');
+      }
 
-    // 渲染逻辑
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(React.createElement(WrappedComponent));
+      // 使用 Babel 转译代码
+      const transformedCode = Babel.transform(userCode, {
+        presets: ['react'],
+        filename: 'user-component.jsx'
+      }).code;
+
+      // 执行转译后的代码
+      eval(transformedCode);
+
+      // 检查 UserComponent 是否成功定义
+      if (typeof window.UserComponent !== 'function') {
+        throw new Error('UserComponent 未能正确定义');
+      }
+
+      // 包装组件，在渲染完成后通知父窗口
+      const WrappedComponent = () => {
+        useEffect(() => {
+          // 延迟发送 ready 消息，确保组件已完全渲染
+          setTimeout(() => {
+            window.parent.postMessage({ type: 'canvas:ready' }, '*');
+          }, 100);
+        }, []);
+
+        return React.createElement(window.UserComponent);
+      };
+
+      // 渲染逻辑
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      root.render(React.createElement(WrappedComponent));
+    } catch (error) {
+      // 代码执行出错，发送错误消息到父窗口
+      window.parent.postMessage({
+        type: 'canvas:error',
+        error: String(error.message || error),
+        stack: error?.stack || ''
+      }, '*');
+    }
   </script>
 </body>
 </html>`;
@@ -262,8 +294,11 @@ function generateIframeHTML(code: string, icons: string[] = []): string {
 function sanitizeCode(code: string): { sanitized: string; icons: string[] } {
   const icons: string[] = [];
 
+  // 保留原始代码，不去除空白
+  let sanitized = code;
+
   // 提取 lucide-react 导入的图标名称
-  const lucideImportMatch = code.match(
+  const lucideImportMatch = sanitized.match(
     /import\s*\{([^}]+)\}\s+from\s+['"]lucide-react['"];?/
   );
   if (lucideImportMatch) {
@@ -275,7 +310,7 @@ function sanitizeCode(code: string): { sanitized: string; icons: string[] } {
   }
 
   // 移除 import React 语句
-  let sanitized = code.replace(
+  sanitized = sanitized.replace(
     /import\s+React\s*,?\s*\{[^}]*\}\s+from\s+['"]react['"];\s*/g,
     ''
   );
@@ -335,6 +370,18 @@ export function CodePreviewPanel({
     const iframe = iframeRef.current;
     if (!iframe) return;
 
+    // 如果还在流式传输中，不执行代码
+    if (artifact.isStreaming) {
+      onStatusChange('streaming');
+      return;
+    }
+
+    // 检查代码是否包含 export default（避免执行不完整的代码）
+    if (!code.includes('export default')) {
+      onStatusChange('streaming');
+      return;
+    }
+
     // 清除之前的超时
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
@@ -361,7 +408,7 @@ export function CodePreviewPanel({
         timeoutRef.current = null;
       }
     };
-  }, [code, reloadKey, artifact.id, onStatusChange, onError]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [code, reloadKey, artifact.id, artifact.isStreaming, onStatusChange, onError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 处理重新加载
   const handleReload = useCallback(() => {

@@ -35,6 +35,7 @@ export class CanvasArtifactParser {
   private callbacks: ParserCallbacks;
 
   constructor() {
+    console.log('[CanvasParser] 🏗️ 构造函数执行');
     this.state = new Map();
     this.callbacks = {};
   }
@@ -43,6 +44,11 @@ export class CanvasArtifactParser {
    * 设置解析器回调
    */
   public setCallbacks(callbacks: ParserCallbacks): void {
+    console.log('[CanvasParser] 🔧 设置回调函数:', {
+      hasOnArtifactStart: !!callbacks.onArtifactStart,
+      hasOnCodeUpdate: !!callbacks.onCodeUpdate,
+      hasOnArtifactComplete: !!callbacks.onArtifactComplete,
+    });
     this.callbacks = callbacks;
   }
 
@@ -117,10 +123,10 @@ export class CanvasArtifactParser {
       return { success: false, endPos: tagEnd + 1 };
     }
 
-    // 验证 type 必须是 "react"
-    if (attributes.type !== 'react') {
+    // 验证 type 必须是 "react" 或 "component"
+    if (attributes.type !== 'react' && attributes.type !== 'component') {
       this.callbacks.onError?.({
-        message: `Invalid type: "${attributes.type}". Only "react" is supported.`,
+        message: `Invalid type: "${attributes.type}". Only "react" and "component" are supported.`,
         position: tagStart,
         context: content.slice(tagStart, tagEnd + 1),
       });
@@ -165,6 +171,12 @@ export class CanvasArtifactParser {
    * @returns 原始文本（保留标签，不替换）
    */
   public parse(messageId: string, newContent: string): string {
+    console.log('[CanvasParser] 📥 接收新内容:', {
+      messageId,
+      contentLength: newContent.length,
+      preview: newContent.slice(0, 50),
+    });
+
     const state = this.getState(messageId);
     state.fullContent += newContent;
 
@@ -191,6 +203,8 @@ export class CanvasArtifactParser {
         state.insideArtifact = true;
         pos = result.endPos;
 
+        console.log('[CanvasParser] 🎨 检测到 Artifact 开始标签:', { id, type, title });
+        console.log('[CanvasParser] 🔍 准备触发 onArtifactStart，回调存在:', !!this.callbacks.onArtifactStart);
         this.callbacks.onArtifactStart?.({
           id,
           type: type as CanvasType,
@@ -205,6 +219,7 @@ export class CanvasArtifactParser {
         // 优先检查 canvasCode
         const codeResult = this.parseCodeStart(content, pos);
         if (codeResult.success) {
+          console.log('[CanvasParser] 📝 检测到 Code 开始标签:', { language: codeResult.language });
           state.currentCode = {
             language: codeResult.language || 'jsx',
             content: '',
@@ -243,11 +258,26 @@ export class CanvasArtifactParser {
         const codeEnd = content.indexOf(CODE_TAG_CLOSE, pos);
         if (codeEnd === -1) {
           // 还没找到结束标签，累积内容
-          if (state.currentCode) {
-            state.currentCode.content = content.slice(
+          if (state.currentCode && state.currentArtifact) {
+            const currentContent = content.slice(
               state.currentCode.startPosition,
               content.length
             );
+            state.currentCode.content = currentContent;
+
+            console.log('[CanvasParser] 🔄 实时更新代码内容:', {
+              artifactId: state.currentArtifact.id,
+              contentLength: currentContent.length,
+              preview: currentContent.slice(0, 50),
+            });
+
+            // 🔥 实时触发代码更新回调
+            this.callbacks.onCodeUpdate?.({
+              messageId,
+              artifactId: state.currentArtifact.id,
+              language: state.currentCode.language,
+              content: unescapeXML(currentContent),
+            });
           }
           pos = content.length;
           break;
@@ -260,6 +290,11 @@ export class CanvasArtifactParser {
             codeEnd
           );
           state.currentCode.content = unescapeXML(codeContent);
+
+          console.log('[CanvasParser] ✅ Code 标签结束:', {
+            contentLength: state.currentCode.content.length,
+            preview: state.currentCode.content.slice(0, 50),
+          });
 
           this.callbacks.onCodeComplete?.({
             language: state.currentCode.language,
@@ -328,6 +363,13 @@ export class CanvasArtifactParser {
       }
     }
 
+    console.log('[CanvasParser] 🎉 Artifact 解析完成:', {
+      id: state.currentArtifact.id,
+      type: state.currentArtifact.type,
+      title: state.currentArtifact.title,
+      codeLength: state.currentCode?.content.length || 0,
+    });
+
     this.callbacks.onArtifactComplete?.({
       id: state.currentArtifact.id,
       type: state.currentArtifact.type,
@@ -382,7 +424,10 @@ let parserInstance: CanvasArtifactParser | null = null;
  */
 export function getCanvasParser(): CanvasArtifactParser {
   if (!parserInstance) {
+    console.log('[CanvasParser] 🆕 创建新的解析器单例实例');
     parserInstance = new CanvasArtifactParser();
+  } else {
+    console.log('[CanvasParser] ♻️ 返回现有的解析器单例实例');
   }
   return parserInstance;
 }
