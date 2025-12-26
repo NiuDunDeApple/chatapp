@@ -570,6 +570,3 @@ class CanvasStore {
 
 // 全局单例
 export const canvasStore = new CanvasStore();
-
-
-(window as any).canvasStore = canvasStore
