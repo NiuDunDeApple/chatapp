@@ -12,16 +12,25 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
         PORT: 3100,
+        // 大写版本（某些库使用）
         HTTP_PROXY: 'http://10.0.0.4:7890',
         HTTPS_PROXY: 'http://10.0.0.4:7890',
-        ALL_PROXY: 'socks5://10.0.0.4:7891'
+        // 小写版本（Node.js 标准，大多数库使用）
+        http_proxy: 'http://10.0.0.4:7890',
+        https_proxy: 'http://10.0.0.4:7890',
+        // 不设置 ALL_PROXY，避免与 HTTP/HTTPS 代理冲突
+        NO_PROXY: 'localhost,127.0.0.1',
+        no_proxy: 'localhost,127.0.0.1'
       },
       env_production: {
         NODE_ENV: 'production',
         PORT: 3100,
         HTTP_PROXY: 'http://10.0.0.4:7890',
         HTTPS_PROXY: 'http://10.0.0.4:7890',
-        ALL_PROXY: 'socks5://10.0.0.4:7891'
+        http_proxy: 'http://10.0.0.4:7890',
+        https_proxy: 'http://10.0.0.4:7890',
+        NO_PROXY: 'localhost,127.0.0.1',
+        no_proxy: 'localhost,127.0.0.1'
       },
       error_file: './logs/err.log',
       out_file: './logs/out.log',
