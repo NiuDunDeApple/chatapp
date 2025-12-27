@@ -13,6 +13,9 @@ export function initSessionTable() {
   )`).run();
 }
 
+// 自动初始化数据库表
+initSessionTable();
+
 export function createSession(id: string, name: string) {
     db.prepare('INSERT INTO sessions (id, name) VALUES (?, ?)').run(id, name);
 }
