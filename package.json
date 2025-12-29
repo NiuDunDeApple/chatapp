@@ -24,7 +24,7 @@
     "@langchain/langgraph-checkpoint-sqlite": "^1.0.0",
     "@langchain/mcp-adapters": "^1.0.0",
     "@langchain/openai": "^1.1.2",
-    "@langchain/tavily": "^1.0.0",
+    "@langchain/tavily": "^1.2.0",
     "@modelcontextprotocol/server-filesystem": "^2025.8.21",
     "@modelcontextprotocol/server-sequential-thinking": "^2025.7.1",
     "@types/better-sqlite3": "^7.6.13",

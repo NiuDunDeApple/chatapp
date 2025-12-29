@@ -18,7 +18,7 @@ import { useChatHistory } from './hooks/useChatHistory';
 import { useSendMessage } from './hooks/useSendMessage';
 
 // 导入工具配置
-import { toolsConfig } from './agent/config/tools.config';
+import { getEnabledTools } from './agent/config/unified-tools.config';
 
 /**
  * 聊天页面主组件
@@ -104,16 +104,14 @@ export default function ChatPage() {
   );
 
   // ==================== 工具配置 ====================
-  // 将后端工具配置转换为前端 Tool 格式
+  // 使用统一工具配置，包含自定义工具和 MCP 工具
   const availableTools = useMemo<Tool[]>(() => {
-    return Object.entries(toolsConfig)
-      .filter(([_, config]) => config.enabled)
-      .map(([id, config]) => ({
-        id,
-        name: config.name,
-        description: config.description,
-        icon: getToolIcon(id), // 根据工具 ID 获取对应图标
-      }));
+    return getEnabledTools().map((tool) => ({
+      id: tool.id,
+      name: tool.name,
+      description: tool.description,
+      icon: tool.icon || '🛠️',
+    }));
   }, []);
 
   // ==================== 消息管理 ====================
@@ -141,10 +139,10 @@ export default function ChatPage() {
     setSessionId, // 设置会话 ID（接收后端创建的新会话）
     sessions, // 会话列表
     isLoading: sessionsLoading, // 会话列表加载状态
-    createSession, // 创建新会话
     selectSession, // 切换会话
     deleteSession, // 删除会话
     renameSession, // 重命名会话
+    resetCurrentSession, // 重置当前会话（新建对话）
     fetchSessions, // 重新获取会话列表
     setHasUserMessage, // 设置是否有用户消息(用于判断是否需要更新会话名)
   } = useSessionManager();
@@ -197,7 +195,7 @@ export default function ChatPage() {
         sessions={sessions}
         isLoading={sessionsLoading}
         onSelect={selectSession}
-        onNew={createSession}
+        onNew={resetCurrentSession}
         onDelete={deleteSession}
         onRename={renameSession}
       />
@@ -236,17 +234,4 @@ export default function ChatPage() {
       </div>
     </main>
   );
-}
-
-/**
- * 根据工具 ID 返回对应的图标
- */
-function getToolIcon(toolId: string): string {
-  const iconMap: Record<string, string> = {
-    calculator: '🔢',
-    weather: '🌤️',
-    current_time: '🕐',
-    search: '🔍',
-  };
-  return iconMap[toolId] || '🛠️';
 }
