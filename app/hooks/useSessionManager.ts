@@ -154,6 +154,16 @@ export function useSessionManager() {
   }, [fetchSessions])
 
   /**
+   * 重置当前会话（新建对话）
+   * 直接清空 sessionId，不调用后端 API
+   * 等同于页面首次加载的初始状态，下次发送消息时会自动创建新会话
+   */
+  const resetCurrentSession = useCallback(() => {
+    setSessionId('')           // 清空会话 ID
+    setHasUserMessage(false)   // 重置用户消息标记
+  }, [])
+
+  /**
    * 更新会话名称
    * 在用户发送第一条消息时自动调用
    * 使用消息内容的前 20 个字符作为会话名称
@@ -206,6 +216,7 @@ export function useSessionManager() {
     selectSession,
     deleteSession,
     renameSession,
-    updateSessionName
+    updateSessionName,
+    resetCurrentSession
   }
 }

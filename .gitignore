@@ -38,8 +38,7 @@ yarn-error.log*
 !.env.example
 
 # Google Cloud credentials
-config
-≈
+/config
 *.json
 !package.json
 !package-lock.json
