@@ -3,7 +3,7 @@ import { sessionService } from '@/app/services';
 
 export async function GET() {
   try {
-    const sessions = sessionService.getAllSessions();
+    const sessions = await sessionService.getAllSessions();
     return NextResponse.json({ sessions });
   } catch (e) {
     return NextResponse.json(
@@ -16,7 +16,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { name } = await request.json();
-    const result = sessionService.createSession({ name });
+    const result = await sessionService.createSession({ name });
     return NextResponse.json(result);
   } catch (e) {
     return NextResponse.json(
@@ -32,7 +32,7 @@ export async function DELETE(request: Request) {
     if (!id) {
       return NextResponse.json({ error: '缺少 id' }, { status: 400 });
     }
-    sessionService.deleteSession({ id });
+    await sessionService.deleteSession({ id });
     return NextResponse.json({ success: true });
   } catch (e) {
     return NextResponse.json(
@@ -48,7 +48,7 @@ export async function PATCH(request: Request) {
     if (!id || !name) {
       return NextResponse.json({ error: '缺少参数' }, { status: 400 });
     }
-    sessionService.updateSessionName({ id, name });
+    await sessionService.updateSessionName({ id, name });
     return NextResponse.json({ success: true });
   } catch (e) {
     return NextResponse.json(

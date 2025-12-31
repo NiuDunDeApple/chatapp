@@ -3,7 +3,7 @@ import {
   createSession as dbCreateSession,
   deleteSession as dbDeleteSession,
   updateSessionName as dbUpdateSessionName,
-} from '@/app/agent/db';
+} from '@/app/agent/supabase-db';
 import { randomUUID } from 'crypto';
 import type {
   Session,
@@ -21,38 +21,38 @@ export class SessionService {
   /**
    * 获取所有会话列表
    */
-  getAllSessions(): Session[] {
-    return getAllSessions();
+  async getAllSessions(): Promise<Session[]> {
+    return await getAllSessions();
   }
 
   /**
    * 创建新会话
    */
-  createSession(input: CreateSessionInput): CreateSessionResult {
+  async createSession(input: CreateSessionInput): Promise<CreateSessionResult> {
     const id = randomUUID();
     const name = input.name || `新会话-${id.slice(0, 8)}`;
-    dbCreateSession(id, name);
+    await dbCreateSession(id, name);
     return { id };
   }
 
   /**
    * 删除会话
    */
-  deleteSession(input: DeleteSessionInput): void {
+  async deleteSession(input: DeleteSessionInput): Promise<void> {
     if (!input.id) {
       throw new Error('缺少 id');
     }
-    dbDeleteSession(input.id);
+    await dbDeleteSession(input.id);
   }
 
   /**
    * 更新会话名称
    */
-  updateSessionName(input: UpdateSessionInput): void {
+  async updateSessionName(input: UpdateSessionInput): Promise<void> {
     if (!input.id || !input.name) {
       throw new Error('缺少参数');
     }
-    dbUpdateSessionName(input.id, input.name);
+    await dbUpdateSessionName(input.id, input.name);
   }
 }
 
