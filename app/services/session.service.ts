@@ -3,7 +3,7 @@ import {
   createSession as dbCreateSession,
   deleteSession as dbDeleteSession,
   updateSessionName as dbUpdateSessionName,
-} from '@/app/agent/supabase-db';
+} from '@/app/database/sessions';
 import { randomUUID } from 'crypto';
 import type {
   Session,

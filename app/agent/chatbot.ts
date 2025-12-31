@@ -10,7 +10,7 @@ import { SupabaseSaver } from '@skroyc/langgraph-supabase-checkpointer';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
 import { createModel } from './utils/models';
 import { createLangChainTools } from './utils/tools';
-import { supabase } from '../utils/supabase';
+import { supabase } from '../database/supabase';
 
 // 全局缓存：存储编译后的 workflow
 // 使用 any 避免 CompiledStateGraph 复杂类型推断问题

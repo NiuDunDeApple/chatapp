@@ -1,4 +1,4 @@
-import { supabase } from '../utils/supabase';
+import { supabase } from './supabase';
 
 /**
  * Session 数据类型
