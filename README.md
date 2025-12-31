@@ -12,14 +12,14 @@
 
 ## 技术栈
 
-| 类别     | 技术                         |
-| -------- | ---------------------------- |
-| 前端框架 | Next.js 16 + React 19        |
-| 样式     | Tailwind CSS 4               |
-| AI 模型  | Google Gemini 3 Pro          |
-| AI 框架  | LangGraphJS + LangChain      |
-| 数据库   | SQLite (better-sqlite3)      |
-| 语言     | TypeScript 5                 |
+| 类别     | 技术                    |
+| -------- | ----------------------- |
+| 前端框架 | Next.js 16 + React 19   |
+| 样式     | Tailwind CSS 4          |
+| AI 模型  | Google Gemini 3 Pro     |
+| AI 框架  | LangGraphJS + LangChain |
+| 数据库   | SQLite (better-sqlite3) |
+| 语言     | TypeScript 5            |
 
 ## 快速开始
 
@@ -44,6 +44,7 @@ GOOGLE_MODEL_NAME=gemini-3-pro-image-preview  # 可选，默认为 gemini-3-pro-
 ```
 
 **支持的模型：**
+
 - `gemini-3-pro-image-preview` - Gemini 3 Pro 图像预览版（推荐，支持图像理解）
 - `gemini-2.0-flash-exp` - Gemini 2.0 Flash 实验版
 - `gemini-1.5-pro` - Gemini 1.5 Pro
@@ -116,7 +117,3 @@ pnpm pm2:stop
 - [详细设置指南](./SETUP.md)
 - [架构文档](./docs/architecture.md)
 - [组件指南](./docs/component-guide.md)
-
-## 许可证
-
-MIT
