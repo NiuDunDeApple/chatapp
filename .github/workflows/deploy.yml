@@ -1,0 +1,28 @@
+name: Deploy to Vercel
+
+on:
+  push:
+    branches:
+      - main      # Production deployment
+      - preview   # Preview deployment
+
+jobs:
+  deploy-production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel Production Deployment
+        run: |
+          curl -X POST \
+            "https://api.vercel.com/v1/integrations/deploy/prj_rz4mxHRIHXy8CQswksD69NJXrvYu/5gJSkkP7m8" \
+            -H "Content-Type: application/json"
+
+  deploy-preview:
+    if: github.ref == 'refs/heads/preview'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel Preview Deployment
+        run: |
+          curl -X POST \
+            "https://api.vercel.com/v1/integrations/deploy/prj_rz4mxHRIHXy8CQswksD69NJXrvYu/3YGAmuYVux" \
+            -H "Content-Type: application/json"
