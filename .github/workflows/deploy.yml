@@ -14,7 +14,7 @@ jobs:
       - name: Trigger Vercel Production Deployment
         run: |
           curl -X POST \
-            "https://api.vercel.com/v1/integrations/deploy/prj_rz4mxHRIHXy8CQswksD69NJXrvYu/5gJSkkP7m8" \
+            "https://api.vercel.com/v1/integrations/deploy/prj_rz4mxHRIHXy8CQswksD69NJXrvYu/IbUMpfERvV" \
             -H "Content-Type: application/json"
 
   deploy-preview:
@@ -24,5 +24,5 @@ jobs:
       - name: Trigger Vercel Preview Deployment
         run: |
           curl -X POST \
-            "https://api.vercel.com/v1/integrations/deploy/prj_rz4mxHRIHXy8CQswksD69NJXrvYu/3YGAmuYVux" \
+            "https://api.vercel.com/v1/integrations/deploy/prj_rz4mxHRIHXy8CQswksD69NJXrvYu/ckmMfqap5T" \
             -H "Content-Type: application/json"
