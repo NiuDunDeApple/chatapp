@@ -13,9 +13,7 @@ jobs:
     steps:
       - name: Trigger Vercel Production Deployment
         run: |
-          curl -X POST \
-            "https://api.vercel.com/v1/integrations/deploy/prj_rz4mxHRIHXy8CQswksD69NJXrvYu/IbUMpfERvV" \
-            -H "Content-Type: application/json"
+          curl -X POST "${{ vars.VERCEL_DEPLOY_HOOK_PRODUCTION }}" -H "Content-Type: application/json"
 
   deploy-preview:
     if: github.ref == 'refs/heads/preview'
@@ -23,6 +21,4 @@ jobs:
     steps:
       - name: Trigger Vercel Preview Deployment
         run: |
-          curl -X POST \
-            "https://api.vercel.com/v1/integrations/deploy/prj_rz4mxHRIHXy8CQswksD69NJXrvYu/ckmMfqap5T" \
-            -H "Content-Type: application/json"
+          curl -X POST "${{ vars.VERCEL_DEPLOY_HOOK_PREVIEW }}" -H "Content-Type: application/json"
