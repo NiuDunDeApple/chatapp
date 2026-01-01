@@ -1,0 +1,28 @@
+name: Deploy to Vercel
+
+on:
+  push:
+    branches:
+      - main      # Production deployment
+      - preview   # Preview deployment
+
+jobs:
+  deploy-production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel Production Deployment
+        run: |
+          curl -X POST \
+            "${{ vars.VERCEL_DEPLOY_HOOK_PRODUCTION }}" \
+            -H "Content-Type: application/json"
+
+  deploy-preview:
+    if: github.ref == 'refs/heads/preview'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel Preview Deployment
+        run: |
+          curl -X POST \
+            "${{ vars.VERCEL_DEPLOY_HOOK_PREVIEW }}" \
+            -H "Content-Type: application/json"
