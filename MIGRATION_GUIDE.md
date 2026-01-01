@@ -10,7 +10,7 @@
 
 ### 2. Sessions 会话管理
 - **之前**: 使用 SQLite 本地数据库 (`app/agent/db.ts`)
-- **现在**: 使用 Supabase PostgreSQL (`app/agent/supabase-db.ts`)
+- **现在**: 使用 Supabase PostgreSQL (`app/database/sessions.ts`)
 
 ## 🚀 快速开始
 
@@ -26,8 +26,8 @@ cp .env.example .env
 
 ```env
 # Supabase 配置
-SUPABASE_URL=your_supabase_project_url
-SUPABASE_ANON_KEY=your_supabase_anon_key
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=your_supabase_publishable_key
 ```
 
 **获取方式**：
@@ -84,8 +84,8 @@ pnpm dev
 ## 📁 文件变更
 
 ### 新增文件
-- `app/utils/supabase.ts` - Supabase 客户端初始化
-- `app/agent/supabase-db.ts` - Supabase sessions 管理
+- `app/database/supabase.ts` - Supabase 客户端初始化
+- `app/database/sessions.ts` - Supabase sessions 管理
 - `supabase-migrations.sql` - 数据库迁移 SQL
 - `MIGRATION_GUIDE.md` - 本文档
 
@@ -97,7 +97,7 @@ pnpm dev
 - `pnpm-workspace.yaml` - 移除 better-sqlite3
 
 ### 删除文件
-- `app/agent/db.ts` - 已被 `supabase-db.ts` 替代
+- `app/agent/db.ts` - 已被 `app/database/sessions.ts` 替代
 - `chat_history.db` - SQLite 数据库文件（如果存在）
 
 ## 🔄 数据迁移（可选）
@@ -132,7 +132,7 @@ SELECT * FROM sessions;
 
 ### 错误: "Missing Supabase environment variables"
 - 检查 `.env` 文件是否存在
-- 确认 `SUPABASE_URL` 和 `SUPABASE_ANON_KEY` 已正确配置
+- 确认 `NEXT_PUBLIC_SUPABASE_URL` 和 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` 已正确配置
 
 ### 错误: "relation 'sessions' does not exist"
 - 在 Supabase SQL Editor 中执行 `supabase-migrations.sql`

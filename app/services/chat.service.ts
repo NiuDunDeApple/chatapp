@@ -1,6 +1,6 @@
 import { HumanMessage, mapStoredMessageToChatMessage } from '@langchain/core/messages';
 import { getApp } from '@/app/agent/chatbot';
-import { createSession } from '@/app/agent/db';
+import { createSession } from '@/app/database';
 import { randomUUID } from 'crypto';
 import type { ChatMessageInput, ChatHistoryQuery, ChatHistoryResult } from './types';
 
