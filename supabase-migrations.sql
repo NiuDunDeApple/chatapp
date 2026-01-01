@@ -10,11 +10,18 @@
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
+  user_id TEXT NOT NULL,
   created_at TIMESTAMP DEFAULT NOW()
 );
 
 -- 为 sessions 表创建索引以提高查询性能
+CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_created_at ON sessions(created_at DESC);
+
+-- 如果旧表没有 user_id，可执行以下迁移：
+-- ALTER TABLE sessions ADD COLUMN IF NOT EXISTS user_id TEXT;
+-- UPDATE sessions SET user_id = '' WHERE user_id IS NULL;
+-- ALTER TABLE sessions ALTER COLUMN user_id SET NOT NULL;
 
 -- ============================================
 -- 2. 创建 LangGraph checkpoint 相关表
@@ -30,9 +37,10 @@ CREATE INDEX IF NOT EXISTS idx_sessions_created_at ON sessions(created_at DESC);
 -- ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
 
 -- 创建策略示例（根据实际需求调整）
--- CREATE POLICY "Users can view their own sessions"
---   ON sessions FOR SELECT
---   USING (auth.uid()::text = user_id);
+-- CREATE POLICY "Users can access their own sessions"
+--   ON sessions FOR ALL
+--   USING (auth.uid()::text = user_id)
+--   WITH CHECK (auth.uid()::text = user_id);
 
 -- ============================================
 -- 4. 数据迁移（如果需要从 SQLite 迁移现有数据）

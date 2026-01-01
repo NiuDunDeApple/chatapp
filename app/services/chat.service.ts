@@ -83,7 +83,13 @@ export class ChatService {
     // 如果是新会话，在数据库中创建会话记录
     if (isNewSession) {
       const sessionName = this.extractSessionName(input.message);
-      createSession(threadId, sessionName);
+
+      // 检查是否有 userId 和 authenticatedClient
+      if (input.userId && input.authenticatedClient) {
+        createSession(threadId, sessionName, input.userId, input.authenticatedClient);
+      } else {
+        console.warn('创建会话时缺少 userId 或 authenticatedClient，会话可能无法正确创建');
+      }
     }
 
     return { threadId, isNewSession };

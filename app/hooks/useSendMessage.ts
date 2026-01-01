@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import type { Message, ToolCall } from '../components/MessageBubble'
+import { streamPost } from '@/app/utils/api'
 
 /**
  * 消息发送 Hook 的参数接口
@@ -120,20 +121,12 @@ export function useSendMessage({
       const assistantMessage = addAssistantMessage()
 
       // 4. 发送请求到 API
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: messageContent, // 发送文本或多模态内容
-          thread_id: sessionId,
-          tools: selectedTools,
-          model: selectedModel
-        })
+      const response = await streamPost('/api/chat', {
+        message: messageContent, // 发送文本或多模态内容
+        thread_id: sessionId,
+        tools: selectedTools,
+        model: selectedModel
       })
-
-      if (!response.ok) {
-        throw new Error('网络请求失败')
-      }
 
 
 
