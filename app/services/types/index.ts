@@ -8,6 +8,8 @@ export interface ChatMessageInput {
   thread_id?: string;
   tools?: string[];
   model?: string;
+  userId?: string; // 用户 ID,用于创建会话
+  authenticatedClient?: any; // 带认证的 Supabase 客户端
 }
 
 export interface ChatHistoryQuery {

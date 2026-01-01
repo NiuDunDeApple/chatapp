@@ -1,8 +1,13 @@
 import '../../utils/loadEnv';
 import { NextRequest, NextResponse } from 'next/server';
 import { chatService } from '@/app/services';
+import { withAuth } from '@/app/middleware/auth';
 
-export async function POST(request: NextRequest) {
+/**
+ * POST /api/chat
+ * 发送聊天消息（流式响应）
+ */
+export const POST = withAuth(async (request: NextRequest, auth) => {
   try {
     // 解析 JSON 请求体
     const body = await request.json();
@@ -20,6 +25,8 @@ export async function POST(request: NextRequest) {
       thread_id,
       tools,
       model,
+      userId: auth.user.id,
+      authenticatedClient: auth.client,
     });
 
     // 创建流式响应
@@ -70,9 +77,13 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
-}
+});
 
-export async function GET(request: NextRequest) {
+/**
+ * GET /api/chat
+ * 获取聊天历史或 API 信息
+ */
+export const GET = withAuth(async (request: NextRequest, _auth) => {
   // 判断是否为历史记录请求
   const { searchParams } = new URL(request.url);
   const thread_id = searchParams.get('thread_id');
@@ -99,4 +110,4 @@ export async function GET(request: NextRequest) {
       history: 'GET /api/chat?thread_id=xxx (获取历史记录)',
     },
   });
-}
+});

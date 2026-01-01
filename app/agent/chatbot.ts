@@ -6,15 +6,11 @@ import {
   END
 } from '@langchain/langgraph';
 import { AIMessage } from '@langchain/core/messages';
-import { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite';
+import { SupabaseSaver } from '@skroyc/langgraph-supabase-checkpointer';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
-import path from 'path';
-import Database from 'better-sqlite3';
 import { createModel } from './utils/models';
 import { createLangChainTools } from './utils/tools';
-
-const dbPath = path.resolve(process.cwd(), 'chat_history.db');
-export const db = new Database(dbPath);
+import { supabase } from '../database/supabase';
 
 // 全局缓存：存储编译后的 workflow
 // 使用 any 避免 CompiledStateGraph 复杂类型推断问题
@@ -92,17 +88,17 @@ async function createWorkflow(modelId?: string, toolIds?: string[]) {
 }
 
 // 异步初始化检查点保存器
-let checkpointer: SqliteSaver;
+let checkpointer: SupabaseSaver;
 
 export const getCheckpointer = () => {
   if (!checkpointer) {
-    // 创建 SQLite 检查点保存器
-    console.log('初始化 SqliteSaver，数据库路径:', dbPath);
+    // 创建 Supabase 检查点保存器
+    console.log('初始化 SupabaseSaver');
     try {
-      checkpointer = new SqliteSaver(db);
-      console.log('SqliteSaver 初始化成功');
+      checkpointer = new SupabaseSaver(supabase);
+      console.log('SupabaseSaver 初始化成功');
     } catch (error) {
-      console.error('SqliteSaver 初始化失败:', error);
+      console.error('SupabaseSaver 初始化失败:', error);
       throw error;
     }
   }
