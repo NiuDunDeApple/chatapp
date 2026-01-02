@@ -23,7 +23,6 @@ interface AuthContextType {
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
   setUser: (user: User | null) => void;
-  setToken: (token: string | null) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -31,74 +30,27 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [token, setToken] = useState<string | null>(null);
 
-  // 初始化时从 localStorage 或 URL 参数读取 token 并验证
+  // 初始化时从 cookie 验证会话
   useEffect(() => {
     const initAuth = async () => {
       try {
-        // 检查 URL 参数中是否有来自邮箱验证回调的 token
-        if (typeof window !== 'undefined') {
-          const urlParams = new URLSearchParams(window.location.search);
-          const accessToken = urlParams.get('access_token');
-          const refreshToken = urlParams.get('refresh_token');
+        // Cookie 由浏览器自动携带，直接调用 API 验证
+        const response = await fetch('/api/auth/session');
 
-          if (accessToken) {
-            // 保存从 URL 获取的 token
-            localStorage.setItem('auth_token', accessToken);
-            if (refreshToken) {
-              localStorage.setItem('refresh_token', refreshToken);
-            }
-            setToken(accessToken);
-            await fetchUser(accessToken);
-
-            // 清理 URL 参数
-            window.history.replaceState({}, '', window.location.pathname);
-            return;
-          }
-        }
-
-        // 否则从 localStorage 读取
-        const storedToken = localStorage.getItem('auth_token');
-        if (storedToken) {
-          setToken(storedToken);
-          await fetchUser(storedToken);
-        } else {
-          setIsLoading(false);
+        if (response.ok) {
+          const data = await response.json();
+          setUser(data.user);
         }
       } catch (error) {
         console.error('初始化认证失败:', error);
+      } finally {
         setIsLoading(false);
       }
     };
 
     initAuth();
   }, []);
-
-  // 获取用户信息
-  const fetchUser = async (accessToken: string) => {
-    try {
-      const response = await fetch('/api/auth/session', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setUser(data.user);
-      } else {
-        // Token 无效，清除本地存储
-        localStorage.removeItem('auth_token');
-        setToken(null);
-        setUser(null);
-      }
-    } catch (error) {
-      console.error('获取用户信息失败:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   // 登录
   const signIn = async (email: string, password: string) => {
@@ -114,16 +66,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const data = await response.json();
-    const accessToken = data.session.access_token;
-
-    // 保存 token
-    localStorage.setItem('auth_token', accessToken);
-    setToken(accessToken);
-    setUser({
-      id: data.user.id,
-      email: data.user.email,
-      name: data.user.user_metadata?.name || data.user.email,
-    });
+    // Cookie 由后端设置，浏览器自动管理
+    setUser(data.user);
   };
 
   // 注册
@@ -143,9 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // 如果注册成功并自动登录（不需要邮箱验证）
     if (data.session) {
-      const accessToken = data.session.access_token;
-      localStorage.setItem('auth_token', accessToken);
-      setToken(accessToken);
+      // Cookie 由后端设置
       setUser({
         id: data.user.id,
         email: data.user.email,
@@ -157,29 +99,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // 登出
   const signOut = async () => {
     try {
-      if (token) {
-        await fetch('/api/auth/signout', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-      }
+      await fetch('/api/auth/signout', {
+        method: 'POST',
+      });
     } catch (error) {
       console.error('登出失败:', error);
     } finally {
-      // 清除本地数据
-      localStorage.removeItem('auth_token');
-      setToken(null);
+      // 后端会清除 cookie
       setUser(null);
     }
   };
 
   // 刷新用户信息
   const refreshUser = async () => {
-    if (token) {
-      setIsLoading(true);
-      await fetchUser(token);
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/auth/session');
+      if (response.ok) {
+        const data = await response.json();
+        setUser(data.user);
+      }
+    } catch (error) {
+      console.error('刷新用户信息失败:', error);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -192,7 +135,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut,
     refreshUser,
     setUser,
-    setToken,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

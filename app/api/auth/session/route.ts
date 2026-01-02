@@ -7,22 +7,32 @@ import { authService } from '@/app/services';
  *
  * 响应：
  * {
- *   "user": { id, email, user_metadata: { name }, ... } | null
+ *   "user": { id, email, name } | null
  * }
+ *
+ * 优先从 cookie 读取 token，如果没有则从 Authorization header 读取
  */
+
+const COOKIE_NAME = 'sb-access-token';
 
 export async function GET(request: NextRequest) {
   try {
-    // 从请求头获取 access_token
-    const authHeader = request.headers.get('authorization');
+    // 优先从 cookie 获取 access_token
+    let token = request.cookies.get(COOKIE_NAME)?.value;
 
-    if (!authHeader?.startsWith('Bearer ')) {
+    // 如果 cookie 中没有，尝试从 Authorization header 获取（兼容旧客户端）
+    if (!token) {
+      const authHeader = request.headers.get('authorization');
+      if (authHeader?.startsWith('Bearer ')) {
+        token = authHeader.substring(7);
+      }
+    }
+
+    if (!token) {
       return NextResponse.json({
         user: null,
       });
     }
-
-    const token = authHeader.substring(7);
 
     // 验证令牌并获取用户信息
     const { data: { user }, error } = await authService.getUserByToken(token);

@@ -13,10 +13,21 @@ import { authService } from '@/app/services';
  *
  * 成功响应：
  * {
- *   "user": { id, email, ... },
- *   "session": { access_token, ... }
+ *   "user": { id, email, ... }
  * }
+ *
+ * 登录成功后会设置 httpOnly cookie 存储认证信息
  */
+
+// Cookie 配置
+const COOKIE_NAME = 'sb-access-token';
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+  maxAge: 60 * 60 * 24 * 7, // 7 天
+};
 
 export async function POST(request: NextRequest) {
   try {
@@ -42,12 +53,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 登录成功
-    return NextResponse.json({
+    // 登录成功，创建响应并设置 cookie
+    const response = NextResponse.json({
       message: '登录成功',
-      user: data.user,
-      session: data.session,
+      user: {
+        id: data.user.id,
+        email: data.user.email,
+        name: data.user.user_metadata?.name || data.user.email,
+      },
     });
+
+    // 设置 access_token cookie
+    response.cookies.set(COOKIE_NAME, data.session.access_token, COOKIE_OPTIONS);
+
+    return response;
 
   } catch (error) {
     console.error('登录 API 错误:', error);
