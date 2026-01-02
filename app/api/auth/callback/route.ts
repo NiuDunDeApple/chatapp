@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
       const { data, error: exchangeError } = await authService.exchangeCodeForSession(code);
 
       if (exchangeError) {
-        console.error('交换 session 失败:', exchangeError);
+        console.error('交换 session 失败:', exchangeError.message);
         return NextResponse.redirect(
           new URL(`/?authError=${encodeURIComponent('验证失败，请重试')}`, request.url)
         );
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
 
       return response;
     } catch (err) {
-      console.error('验证回调错误:', err);
+      console.error('验证回调错误:', err instanceof Error ? err.message : String(err));
       return NextResponse.redirect(
         new URL(`/?authError=${encodeURIComponent('验证过程中发生错误')}`, request.url)
       );

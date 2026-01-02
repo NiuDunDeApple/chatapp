@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     if (token) {
       const { error } = await authService.signOut(token);
       if (error) {
-        console.error('登出错误:', error);
+        console.error('登出错误:', error.message);
         return NextResponse.json(
           { error: '登出失败' },
           { status: 400 }
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     return response;
 
   } catch (error) {
-    console.error('登出 API 错误:', error);
+    console.error('登出 API 错误:', error instanceof Error ? error.message : String(error));
     return NextResponse.json(
       { error: '服务器错误，请稍后重试' },
       { status: 500 }

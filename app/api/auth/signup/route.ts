@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await authService.signUp(email, password, name, redirectTo);
 
     if (error) {
-      console.error('注册错误:', error);
+      console.error('注册错误:', error.message);
       return NextResponse.json(
         { error: error.message },
         { status: 400 }
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     return response;
 
   } catch (error) {
-    console.error('注册 API 错误:', error);
+    console.error('注册 API 错误:', error instanceof Error ? error.message : String(error));
     return NextResponse.json(
       { error: '服务器错误，请稍后重试' },
       { status: 500 }
