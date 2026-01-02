@@ -6,7 +6,7 @@ import { Loader2, Mail, Lock, User, Eye, EyeOff, CheckCircle } from 'lucide-reac
 interface AuthFormProps {
   mode: 'signin' | 'signup';
   onModeChange: (mode: 'signin' | 'signup') => void;
-  onSuccess: (sessionData?: { user: any; session: any }) => void;
+  onSuccess: (sessionData?: { user: any }) => void;
 }
 
 /**
@@ -67,14 +67,11 @@ export function AuthForm({ mode, onModeChange, onSuccess }: AuthFormProps) {
       // 登录成功（注册成功但不需要验证的情况也会走到这里）
       setSuccessMessage(mode === 'signin' ? '登录成功！' : '注册成功！正在跳转...');
 
-      // 保存 token 到 localStorage
-      if (data.session?.access_token) {
-        localStorage.setItem('auth_token', data.session.access_token);
-      }
+      // Cookie 由后端自动设置，无需手动保存
 
       // 短暂延迟后跳转，让用户看到成功提示
       setTimeout(() => {
-        onSuccess({ user: data.user, session: data.session });
+        onSuccess({ user: data.user });
       }, 800);
     } catch (err) {
       setError(err instanceof Error ? err.message : '操作失败，请重试');

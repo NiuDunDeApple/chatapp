@@ -5,8 +5,7 @@ import { authService } from '@/app/services';
  * 用户登出 API
  * POST /api/auth/signout
  *
- * 请求头：
- * Authorization: Bearer {access_token}
+ * 优先从 cookie 获取 token，如果没有则从 Authorization header 获取
  *
  * 成功响应：
  * {
@@ -14,33 +13,41 @@ import { authService } from '@/app/services';
  * }
  */
 
+const COOKIE_NAME = 'sb-access-token';
+
 export async function POST(request: NextRequest) {
   try {
-    // 从请求头获取 access_token
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json(
-        { error: '未提供认证令牌' },
-        { status: 401 }
-      );
+    // 优先从 cookie 获取 access_token
+    let token = request.cookies.get(COOKIE_NAME)?.value;
+
+    // 如果 cookie 中没有，尝试从 Authorization header 获取（兼容旧客户端）
+    if (!token) {
+      const authHeader = request.headers.get('authorization');
+      if (authHeader?.startsWith('Bearer ')) {
+        token = authHeader.substring(7);
+      }
     }
 
-    const token = authHeader.substring(7);
-
-    // 设置认证令牌并登出
-    const { error } = await authService.signOut(token);
-
-    if (error) {
-      console.error('登出错误:', error);
-      return NextResponse.json(
-        { error: '登出失败' },
-        { status: 400 }
-      );
+    // 如果有 token，执行登出
+    if (token) {
+      const { error } = await authService.signOut(token);
+      if (error) {
+        console.error('登出错误:', error);
+        return NextResponse.json(
+          { error: '登出失败' },
+          { status: 400 }
+        );
+      }
     }
 
-    return NextResponse.json({
+    // 创建响应并清除 cookie
+    const response = NextResponse.json({
       message: '登出成功',
     });
+
+    response.cookies.delete(COOKIE_NAME);
+
+    return response;
 
   } catch (error) {
     console.error('登出 API 错误:', error);

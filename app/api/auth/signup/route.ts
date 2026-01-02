@@ -14,10 +14,19 @@ import { authService } from '@/app/services';
  *
  * 成功响应：
  * {
- *   "user": { id, email, ... },
- *   "session": { access_token, ... }
+ *   "user": { id, email, ... }
  * }
  */
+
+// Cookie 配置
+const COOKIE_NAME = 'sb-access-token';
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+  maxAge: 60 * 60 * 24 * 7, // 7 天
+};
 
 export async function POST(request: NextRequest) {
   try {
@@ -40,8 +49,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 使用 Supabase Auth 注册用户
-    // 启用邮箱验证
-    const redirectTo = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/auth/callback`;
+    const redirectTo = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/auth/callback`;
     const { data, error } = await authService.signUp(email, password, name, redirectTo);
 
     if (error) {
@@ -62,13 +70,22 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 如果 session 存在，说明邮箱验证未启用或已自动验证
-    return NextResponse.json({
+    // 如果 session 存在，说明邮箱验证未启用或已自动验证，设置 cookie
+    const response = NextResponse.json({
       message: '注册成功',
-      user: data.user,
-      session: data.session,
+      user: {
+        id: data.user.id,
+        email: data.user.email,
+        name: data.user.user_metadata?.name || name,
+      },
       requiresConfirmation: false,
     });
+
+    if (data.session?.access_token) {
+      response.cookies.set(COOKIE_NAME, data.session.access_token, COOKIE_OPTIONS);
+    }
+
+    return response;
 
   } catch (error) {
     console.error('注册 API 错误:', error);
