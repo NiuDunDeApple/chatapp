@@ -4,11 +4,11 @@ import { useRef, useMemo, useState, useEffect } from 'react';
 import type { CanvasArtifact } from './canvas/canvas-types';
 
 // 导入组件
+import { ProtectedRoute } from './components/ProtectedRoute';
 import SessionSidebar from './components/SessionSidebar';
 import { ChatHeader } from './components/ChatHeader';
 import { MessageList } from './components/MessageList';
 import { ChatInput, type ChatInputHandle } from './components/ChatInput';
-import { BackgroundEffects } from './components/BackgroundEffects';
 import { Tool } from './components/ToolSelector';
 import { Model } from './components/ModelSelector';
 import { CanvasPanel } from './components/canvas/CanvasPanel';
@@ -21,7 +21,7 @@ import { useSendMessage } from './hooks/useSendMessage';
 import { canvasStore } from './hooks/useCanvasArtifacts';
 
 // 导入工具配置
-import { toolsConfig } from './agent/config/tools.config';
+import { getEnabledTools } from './agent/config/unified-tools.config';
 
 /**
  * 聊天页面主组件
@@ -47,7 +47,6 @@ export default function ChatPage() {
   // 监听 canvas store 变化
   useEffect(() => {
     const unsubscribe = canvasStore.subscribe(() => {
-      const activeId = canvasStore.getActiveArtifactId();
       const artifact = canvasStore.getActiveArtifact();
       setActiveArtifact(artifact ?? null);
       setIsCanvasVisible(canvasStore.getIsCanvasVisible());
@@ -158,16 +157,14 @@ export default function ChatPage() {
   );
 
   // ==================== 工具配置 ====================
-  // 将后端工具配置转换为前端 Tool 格式
+  // 使用统一工具配置，包含自定义工具和 MCP 工具
   const availableTools = useMemo<Tool[]>(() => {
-    return Object.entries(toolsConfig)
-      .filter(([_, config]) => config.enabled)
-      .map(([id, config]) => ({
-        id,
-        name: config.name,
-        description: config.description,
-        icon: getToolIcon(id), // 根据工具 ID 获取对应图标
-      }));
+    return getEnabledTools().map((tool) => ({
+      id: tool.id,
+      name: tool.name,
+      description: tool.description,
+      icon: tool.icon || '🛠️',
+    }));
   }, []);
 
   // ==================== 消息管理 ====================
@@ -195,10 +192,10 @@ export default function ChatPage() {
     setSessionId, // 设置会话 ID（接收后端创建的新会话）
     sessions, // 会话列表
     isLoading: sessionsLoading, // 会话列表加载状态
-    createSession, // 创建新会话
     selectSession, // 切换会话
     deleteSession, // 删除会话
     renameSession, // 重命名会话
+    resetCurrentSession, // 重置当前会话（新建对话）
     fetchSessions, // 重新获取会话列表
     setHasUserMessage, // 设置是否有用户消息(用于判断是否需要更新会话名)
   } = useSessionManager();
@@ -240,82 +237,71 @@ export default function ChatPage() {
 
   // ==================== 渲染 UI ====================
   return (
-    <main className='flex-1 flex flex-row relative h-full overflow-hidden'>
-      {/* 动态背景 */}
-      <div className='absolute inset-0 tech-grid-bg z-0 pointer-events-none'></div>
-      <div className='ambient-glow'></div>
+    <ProtectedRoute>
+      <main className='flex-1 flex flex-row relative h-full overflow-hidden'>
+        {/* 动态背景 */}
+        <div className='absolute inset-0 tech-grid-bg z-0 pointer-events-none'></div>
+        <div className='ambient-glow'></div>
 
-      {/* 左侧会话历史侧边栏 - Full Height */}
-      <SessionSidebar
-        currentSessionId={sessionId}
-        sessions={sessions}
-        isLoading={sessionsLoading}
-        onSelect={selectSession}
-        onNew={createSession}
-        onDelete={deleteSession}
-        onRename={renameSession}
-      />
+        {/* 左侧会话历史侧边栏 - Full Height */}
+        <SessionSidebar
+          currentSessionId={sessionId}
+          sessions={sessions}
+          isLoading={sessionsLoading}
+          onSelect={selectSession}
+          onNew={resetCurrentSession}
+          onDelete={deleteSession}
+          onRename={renameSession}
+        />
 
-      {/* 右侧主体内容区域 - 支持左右分栏 */}
-      <div className={`flex-1 flex z-10 overflow-hidden relative h-full ${isCanvasVisible ? 'flex-row' : 'flex-col'}`}>
-        {/* 聊天区域 - 当 Canvas 可见时占据左侧 */}
-        <div className={`flex flex-col relative overflow-hidden h-full ${isCanvasVisible ? 'flex-1' : 'flex-1 w-full'}`}>
-          {/* 顶部导航栏 */}
-          <ChatHeader />
+        {/* 右侧主体内容区域 - 支持左右分栏 */}
+        <div className={`flex-1 flex z-10 overflow-hidden relative h-full ${isCanvasVisible ? 'flex-row' : 'flex-col'}`}>
+          {/* 聊天区域 - 当 Canvas 可见时占据左侧 */}
+          <div className={`flex flex-col relative overflow-hidden h-full ${isCanvasVisible ? 'flex-1' : 'flex-1 w-full'}`}>
+            {/* 顶部导航栏 */}
+            <ChatHeader />
 
-          <div className='flex-1 flex flex-col relative overflow-hidden'>
-            <div
-              className='flex-1 overflow-y-auto scrollbar-hide scroll-smooth flex flex-col z-10 pb-32'
-              id='chat-container'
-            >
-              {/* 消息列表 */}
-              <MessageList
-                messages={messages}
-                isLoading={isLoading}
-                onSuggestionClick={handleSuggestionClick}
-              />
-            </div>
+            <div className='flex-1 flex flex-col relative overflow-hidden'>
+              <div
+                className='flex-1 overflow-y-auto scrollbar-hide scroll-smooth flex flex-col z-10 pb-32'
+                id='chat-container'
+              >
+                {/* 消息列表 */}
+                <MessageList
+                  messages={messages}
+                  isLoading={isLoading}
+                  onSuggestionClick={handleSuggestionClick}
+                />
+              </div>
 
-            {/* 消息输入框 */}
-            <div className='absolute bottom-8 left-0 right-0 px-4 md:px-8 flex justify-center z-30'>
-              <ChatInput
-                ref={chatInputRef}
-                onSend={sendMessage}
-                disabled={isLoading}
-                availableTools={availableTools}
-                availableModels={availableModels}
-                currentModel={currentModel}
-                onModelChange={handleModelChange}
-              />
+              {/* 消息输入框 */}
+              <div className='absolute bottom-8 left-0 right-0 px-4 md:px-8 flex justify-center z-30'>
+                <ChatInput
+                  ref={chatInputRef}
+                  onSend={sendMessage}
+                  disabled={isLoading}
+                  availableTools={availableTools}
+                  availableModels={availableModels}
+                  currentModel={currentModel}
+                  onModelChange={handleModelChange}
+                />
+              </div>
             </div>
           </div>
+
+          {/* Canvas 面板 - 当可见时占据右侧 */}
+          {isCanvasVisible && (
+            <div className='w-[600px] lg:w-[800px] shrink-0 border-l border-gray-200 dark:border-gray-700'>
+              <CanvasPanel
+                artifact={activeArtifact}
+                isVisible={isCanvasVisible}
+                onClose={handleCloseCanvas}
+                onUpdateCode={handleUpdateCode}
+              />
+            </div>
+          )}
         </div>
-
-        {/* Canvas 面板 - 当可见时占据右侧 */}
-        {isCanvasVisible && (
-          <div className='w-[600px] lg:w-[800px] shrink-0 border-l border-gray-200 dark:border-gray-700'>
-            <CanvasPanel
-              artifact={activeArtifact}
-              isVisible={isCanvasVisible}
-              onClose={handleCloseCanvas}
-              onUpdateCode={handleUpdateCode}
-            />
-          </div>
-        )}
-      </div>
-    </main>
+      </main>
+    </ProtectedRoute>
   );
-}
-
-/**
- * 根据工具 ID 返回对应的图标
- */
-function getToolIcon(toolId: string): string {
-  const iconMap: Record<string, string> = {
-    calculator: '🔢',
-    weather: '🌤️',
-    current_time: '🕐',
-    search: '🔍',
-  };
-  return iconMap[toolId] || '🛠️';
 }

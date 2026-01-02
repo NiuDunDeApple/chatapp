@@ -6,33 +6,30 @@ import {
   END
 } from '@langchain/langgraph';
 import { HumanMessage, AIMessage, SystemMessage } from '@langchain/core/messages';
-import { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite';
+import { SupabaseSaver } from '@skroyc/langgraph-supabase-checkpointer';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
-import path from 'path';
-import Database from 'better-sqlite3';
 import { createModel } from './utils/models';
 import { createLangChainTools } from './utils/tools';
 import { getCanvasSystemPrompt, generateArtifactId } from '../canvas/canvas-prompt';
+import { supabase } from '../database/supabase';
 
-const dbPath = path.resolve(process.cwd(), 'chat_history.db');
-export const db = new Database(dbPath);
-
-// 全局缓存：存储不同配置的 workflow
-const workflowCache = new Map<string, ReturnType<typeof createWorkflow>>();
+// 全局缓存：存储编译后的 workflow
+// 使用 any 避免 CompiledStateGraph 复杂类型推断问题
+const workflowCache = new Map<string, any>();
 
 /**
  * 创建聊天机器人 workflow
  * @param modelId 模型 ID
  * @param toolIds 工具 ID 列表
  */
-function createWorkflow(modelId?: string, toolIds?: string[]) {
+async function createWorkflow(modelId?: string, toolIds?: string[]) {
   console.log('创建 workflow - 模型:', modelId, '工具:', toolIds);
 
   // 创建模型实例
   const model = createModel(modelId);
 
-  // 创建工具实例
-  const tools = createLangChainTools(toolIds);
+  // 创建工具实例（异步）
+  const tools = await createLangChainTools(toolIds);
 
   // 绑定工具到模型
   const modelWithTools = tools.length > 0 ? model.bindTools(tools) : model;
@@ -101,17 +98,17 @@ function createWorkflow(modelId?: string, toolIds?: string[]) {
 }
 
 // 异步初始化检查点保存器
-let checkpointer: SqliteSaver;
+let checkpointer: SupabaseSaver;
 
 export const getCheckpointer = () => {
   if (!checkpointer) {
-    // 创建 SQLite 检查点保存器
-    console.log('初始化 SqliteSaver，数据库路径:', dbPath);
+    // 创建 Supabase 检查点保存器
+    console.log('初始化 SupabaseSaver');
     try {
-      checkpointer = new SqliteSaver(db);
-      console.log('SqliteSaver 初始化成功');
+      checkpointer = new SupabaseSaver(supabase);
+      console.log('SupabaseSaver 初始化成功');
     } catch (error) {
-      console.error('SqliteSaver 初始化失败:', error);
+      console.error('SupabaseSaver 初始化失败:', error);
       throw error;
     }
   }
@@ -141,199 +138,19 @@ export const getApp = async (modelId?: string, toolIds?: string[]) => {
 
   // 创建新的 workflow
   console.log('创建新的 workflow:', cacheKey);
-  const workflow = createWorkflow(modelId, toolIds);
+  const workflow = await createWorkflow(modelId, toolIds);
   const app = workflow.compile({ checkpointer });
 
-  // 缓存 workflow（限制缓存大小）
+  // FIFO 缓存清理：如果缓存超过 10 个，删除最早添加的 workflow
   if (workflowCache.size > 10) {
-    const firstKey = workflowCache.keys().next().value;
-    workflowCache.delete(firstKey);
-    console.log('清理缓存:', firstKey);
+    const firstKey = workflowCache.keys().next().value; // Map 按插入顺序迭代
+    if (firstKey) {
+      workflowCache.delete(firstKey);
+      console.log('[缓存清理] 删除最旧的 workflow:', firstKey);
+    }
   }
 
   workflowCache.set(cacheKey, app);
 
   return app;
-};
-
-// 流式响应示例
-async function runStreamingChatbot() {
-  console.log('=== 流式聊天机器人示例 ===');
-
-  const app = await getApp();
-
-  const threadConfig = {
-    configurable: { thread_id: 'streaming-demo' + Math.random() },
-  };
-
-  console.log('\n--- 流式响应演示 ---');
-  console.log('用户: 请详细介绍一下 React 的核心概念');
-  console.log('AI: ', { newline: false });
-
-  // 使用 streamEvents 获取流式响应
-  for await (const event of app.streamEvents(
-    {
-      messages: [new HumanMessage('你是谁？')],
-    },
-    { version: 'v2', ...threadConfig }
-  )) {
-    // 过滤 LLM 流式输出事件
-    if (event.event === 'on_chat_model_stream') {
-      const chunk = event.data?.chunk;
-      if (chunk?.content) {
-        process.stdout.write(chunk.content);
-      }
-    }
-  }
-
-  console.log('\n\n--- 另一个流式响应 ---');
-  console.log('用户: 能给我一些学习建议吗？');
-  console.log('AI: ', { newline: false });
-
-  for await (const event of app.streamEvents(
-    {
-      messages: [new HumanMessage('能给我一些学习建议吗？')],
-    },
-    { version: 'v2', ...threadConfig }
-  )) {
-    if (event.event === 'on_chat_model_stream') {
-      const chunk = event.data?.chunk;
-      if (chunk?.content) {
-        process.stdout.write(chunk.content);
-      }
-    }
-  }
-
-  console.log('\n');
-}
-
-// 流式状态更新示例
-async function runStreamingStates() {
-  console.log('\n=== 流式状态更新示例 ===');
-
-  const app = await getApp();
-  const threadConfig = { configurable: { thread_id: 'state-streaming' } };
-
-  console.log('\n--- 监听状态变化 ---');
-
-  // 使用 stream 方法获取每步的状态更新
-  const stream = await app.stream(
-    {
-      messages: [new HumanMessage('你好，请介绍一下自己')],
-    },
-    { streamMode: 'updates', ...threadConfig }
-  );
-
-  for await (const chunk of stream) {
-    console.log('状态更新:', JSON.stringify(chunk, null, 2));
-  }
-}
-
-// 自定义流式处理器
-class StreamingHandler {
-  private buffer: string = '';
-  private onToken?: (token: string) => void;
-  private onComplete?: (fullResponse: string) => void;
-
-  constructor(options: {
-    onToken?: (token: string) => void;
-    onComplete?: (fullResponse: string) => void;
-  }) {
-    this.onToken = options.onToken;
-    this.onComplete = options.onComplete;
-  }
-
-  async handleStream(
-    graph: Awaited<ReturnType<typeof getApp>>,
-    input: { messages: HumanMessage[] },
-    config: { configurable: { thread_id: string } }
-  ) {
-    this.buffer = '';
-
-    for await (const event of graph.streamEvents(input, {
-      version: 'v2',
-      ...config,
-    })) {
-      if (event.event === 'on_chat_model_stream') {
-        const chunk = event.data?.chunk;
-        if (chunk?.content) {
-          this.buffer += chunk.content;
-          this.onToken?.(chunk.content);
-        }
-      }
-    }
-
-    this.onComplete?.(this.buffer);
-    return this.buffer;
-  }
-}
-
-// 使用自定义流式处理器的示例
-async function runCustomStreamingHandler() {
-  console.log('\n=== 自定义流式处理器示例 ===');
-
-  const app = await getApp();
-  const threadConfig = { configurable: { thread_id: 'custom-streaming' } };
-
-  const handler = new StreamingHandler({
-    onToken: (token) => {
-      process.stdout.write(token);
-    },
-    onComplete: (fullResponse) => {
-      console.log(`\n\n[完整响应长度: ${fullResponse.length} 字符]`);
-    },
-  });
-
-  console.log('\n用户: 请解释一下什么是状态管理');
-  console.log('AI: ');
-
-  await handler.handleStream(
-    app,
-    {
-      messages: [new HumanMessage('请解释一下什么是状态管理')],
-    },
-    threadConfig
-  );
-}
-
-// 批量流式处理示例
-async function runBatchStreaming() {
-  console.log('\n=== 批量流式处理示例 ===');
-
-  const app = await getApp();
-  const questions = ['什么是组件？', '什么是 Props？', '什么是 State？'];
-
-  for (let i = 0; i < questions.length; i++) {
-    const threadConfig = { configurable: { thread_id: `batch-${i}` } };
-
-    console.log(`\n--- 问题 ${i + 1}: ${questions[i]} ---`);
-    console.log('AI: ');
-
-    for await (const event of app.streamEvents(
-      {
-        messages: [new HumanMessage(questions[i])],
-      },
-      { version: 'v2', ...threadConfig }
-    )) {
-      if (event.event === 'on_chat_model_stream') {
-        const chunk = event.data?.chunk;
-        if (chunk?.content) {
-          process.stdout.write(chunk.content);
-        }
-      }
-    }
-
-    console.log('\n');
-  }
-}
-
-
-
-export {
-  runStreamingChatbot,
-  runStreamingStates,
-  StreamingHandler,
-  runCustomStreamingHandler,
-  runBatchStreaming,
-  checkpointer,
 };

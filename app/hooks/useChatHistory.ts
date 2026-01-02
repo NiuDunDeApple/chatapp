@@ -2,6 +2,7 @@ import { useEffect, useCallback } from 'react'
 import { mapStoredMessagesToChatMessages, HumanMessage, AIMessage } from '@langchain/core/messages'
 import type { Message } from '../components/MessageBubble'
 import { canvasStore } from './useCanvasArtifacts'
+import { fetchWithAuth } from '@/app/utils/api'
 
 /**
  * 聊天历史加载 Hook
@@ -43,7 +44,7 @@ export function useChatHistory(
 
     try {
       // 1. 请求历史记录
-      const res = await fetch(`/api/chat?thread_id=${threadId}`)
+      const res = await fetchWithAuth(`/api/chat?thread_id=${threadId}`)
       const data = await res.json()
 
       console.log('%c API 返回数据', 'color:#FF9800', {

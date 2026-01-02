@@ -1,57 +1,18 @@
-// 简单的聊天机器人
-export {
-  getApp,
-  runStreamingChatbot,
-  runStreamingStates,
-  StreamingHandler,
-  runCustomStreamingHandler,
-  runBatchStreaming,
-  checkpointer,
-} from './chatbot';
+// 聊天机器人
+export { getApp } from './chatbot';
 
-// 工具定义
+// 统一工具配置
 export {
-  allTools,
-  calculator,
-  weatherTool,
-  timeTool,
-  searchTool,
-  toolsMap,
-  getAllTools,
-  getTool,
-  getToolsMap,
-  getToolsFromConfig,
-  isToolEnabled,
-  getEnabledToolNames,
-  getToolInfo,
-  getAllToolsInfo,
-  toolManager,
-  initializeAgentTools,
-  createAgentToolsConfig,
-} from './tools';
+  getEnabledTools,
+  getCustomTools,
+  getLangChainTools,
+  getMCPTools,
+  getToolById,
+  getMCPServersConfig,
+  getDefaultToolsForEnv,
+  environmentDefaults,
+  unifiedToolsConfig,
+} from './config/unified-tools.config';
 
-// 工具配置
-export {
-  type ToolConfig,
-  type EnvironmentConfig,
-  toolsConfig,
-  environmentConfig,
-  getCurrentEnvironmentConfig,
-  getEnabledToolsConfig,
-  validateToolConfig,
-  addToolConfig,
-  disableTool,
-  enableTool,
-} from './config/tools.config';
-
-// 辅助函数
-export function formatMessagesForAgent(messages: { role: string; content: string }[]) {
-  return messages.map((msg) => {
-    if (msg.role === 'user') {
-      return { content: msg.content, type: 'human' };
-    } else if (msg.role === 'assistant') {
-      return { content: msg.content, type: 'ai' };
-    }
-    return msg;
-  });
-}
+// 类型导出
+export type { ToolType, UnifiedToolConfig } from './types/tool.types';

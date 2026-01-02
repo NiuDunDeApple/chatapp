@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
+import { get, post, del as deleteReq, patch } from '@/app/utils/api'
 
 /**
  * 会话数据接口
@@ -47,8 +48,7 @@ export function useSessionManager() {
   const fetchSessions = useCallback(async () => {
     try {
       setIsLoading(true)
-      const res = await fetch('/api/chat/sessions')
-      const data = await res.json()
+      const data = await get<{ sessions: Session[] }>('/api/chat/sessions')
       if (Array.isArray(data.sessions)) {
         setSessions(data.sessions)
       }
@@ -79,12 +79,7 @@ export function useSessionManager() {
    */
   const createSession = useCallback(async () => {
     try {
-      const res = await fetch('/api/chat/sessions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: '' })
-      })
-      const data = await res.json()
+      const data = await post<{ id: string }>('/api/chat/sessions', { name: '' })
 
       if (data.id) {
         setSessionId(data.id)       // 更新当前会话 ID
@@ -115,11 +110,7 @@ export function useSessionManager() {
    */
   const deleteSession = useCallback(async (id: string) => {
     try {
-      await fetch('/api/chat/sessions', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id })
-      })
+      await deleteReq('/api/chat/sessions', { id })
       await fetchSessions()  // 刷新会话列表
 
       // 如果删除的是当前会话,创建新会话
@@ -142,16 +133,22 @@ export function useSessionManager() {
     if (!name.trim()) return
 
     try {
-      await fetch('/api/chat/sessions', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, name: name.trim() })
-      })
+      await patch('/api/chat/sessions', { id, name: name.trim() })
       await fetchSessions()  // 刷新会话列表
     } catch (error) {
       console.error('重命名会话失败:', error)
     }
   }, [fetchSessions])
+
+  /**
+   * 重置当前会话（新建对话）
+   * 直接清空 sessionId，不调用后端 API
+   * 等同于页面首次加载的初始状态，下次发送消息时会自动创建新会话
+   */
+  const resetCurrentSession = useCallback(() => {
+    setSessionId('')           // 清空会话 ID
+    setHasUserMessage(false)   // 重置用户消息标记
+  }, [])
 
   /**
    * 更新会话名称
@@ -174,13 +171,9 @@ export function useSessionManager() {
     if (!idToUpdate) return
 
     try {
-      await fetch('/api/chat/sessions', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: idToUpdate,
-          name: name.slice(0, 20)  // 截取前 20 个字符
-        })
+      await patch('/api/chat/sessions', {
+        id: idToUpdate,
+        name: name.slice(0, 20)  // 截取前 20 个字符
       })
       await fetchSessions()      // 刷新会话列表
       setHasUserMessage(true)    // 标记已更新
@@ -206,6 +199,7 @@ export function useSessionManager() {
     selectSession,
     deleteSession,
     renameSession,
-    updateSessionName
+    updateSessionName,
+    resetCurrentSession
   }
 }
