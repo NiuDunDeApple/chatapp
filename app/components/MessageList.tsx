@@ -15,7 +15,12 @@ export function MessageList({
   isLoading,
   onSuggestionClick,
 }: MessageListProps) {
-  console.log('%c Line:15 🍢 messages', 'color:#fca650', messages);
+  // 打印每个消息的 type 和 content
+  messages.forEach((msg, idx) => {
+    const msgType = (msg as any)._getType?.() || msg.getType?.() || 'unknown';
+    console.log(`Message ${idx} [${msgType}]:`, msg.content);
+  });
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {

@@ -5,7 +5,7 @@
 export { chatService, ChatService } from './chat.service';
 export { sessionService, SessionService } from './session.service';
 export { authService, AuthService } from './auth.service';
-
+export { artifactService, ArtifactService } from './artifact.service';
 
 // 通用类型
 export * from './types';

@@ -5,11 +5,12 @@ import {
   START,
   END
 } from '@langchain/langgraph';
-import { AIMessage } from '@langchain/core/messages';
+import { HumanMessage, AIMessage, SystemMessage } from '@langchain/core/messages';
 import { SupabaseSaver } from '@skroyc/langgraph-supabase-checkpointer';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
 import { createModel } from './utils/models';
 import { createLangChainTools } from './utils/tools';
+import { getCanvasSystemPrompt, generateArtifactId } from '../canvas/canvas-prompt';
 import { supabase } from '../database/supabase';
 
 // 全局缓存：存储编译后的 workflow
@@ -35,9 +36,18 @@ async function createWorkflow(modelId?: string, toolIds?: string[]) {
 
   // 聊天节点：处理用户输入并生成回复
   async function chatbotNode(state: typeof MessagesAnnotation.State) {
-
     try {
-      const response = await modelWithTools.invoke(state.messages);
+      // 为每次对话生成唯一的 artifact ID
+      const artifactId = generateArtifactId();
+
+      // 注入 Canvas System Prompt（包含生成的 artifact ID）
+      const canvasSystemPrompt = getCanvasSystemPrompt(artifactId);
+      const systemMessage = new SystemMessage(canvasSystemPrompt);
+
+      // 将系统消息添加到消息数组开头
+      const messagesWithSystem = [systemMessage, ...state.messages];
+
+      const response = await modelWithTools.invoke(messagesWithSystem);
       console.log('模型响应成功，类型:', response._getType?.());
       return { messages: [response] };
     } catch (error) {

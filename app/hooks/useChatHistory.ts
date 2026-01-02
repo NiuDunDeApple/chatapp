@@ -1,6 +1,7 @@
 import { useEffect, useCallback } from 'react'
 import { mapStoredMessagesToChatMessages, HumanMessage, AIMessage } from '@langchain/core/messages'
 import type { Message } from '../components/MessageBubble'
+import { canvasStore } from './useCanvasArtifacts'
 import { fetchWithAuth } from '@/app/utils/api'
 
 /**
@@ -37,6 +38,9 @@ export function useChatHistory(
    */
   const loadHistory = useCallback(async (threadId: string) => {
     console.log('%c 开始加载历史', 'color:#2196F3; font-weight:bold', { threadId })
+
+    // 清空之前的 artifacts
+    canvasStore.clear()
 
     try {
       // 1. 请求历史记录
@@ -125,6 +129,9 @@ export function useChatHistory(
         // 3. 更新消息列表
         onLoadMessages(historyMsgs)
 
+        // 3.5 恢复 canvas artifacts 到 store
+        canvasStore.restoreArtifactsFromMessages(historyMsgs)
+
         // 4. 检查是否有用户消息(用于判断是否需要更新会话名)
         const hasUserMsg = historyMsgs.some(msg => {
           const msgType = msg.getType?.() || (msg as any)._getType?.()
@@ -148,6 +155,8 @@ export function useChatHistory(
   useEffect(() => {
     // 如果 sessionId 为空，说明是新会话，不需要加载历史
     if (!sessionId) {
+      // 清空 artifacts
+      canvasStore.clear()
       onLoadMessages([])
       onHasUserMessage(false)
       return

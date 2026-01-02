@@ -116,11 +116,11 @@ export function MessageBubble({ message, index }: MessageBubbleProps) {
         {/* 渲染文本内容或加载提示 */}
         {messageContent ? (
           <div
-            className={`text-[15px] leading-relaxed ${
+            className={`text-[15px] leading-relaxed w-full ${
               isUser ? 'text-slate-100' : 'text-slate-300'
             }`}
           >
-            <MarkdownRenderer content={messageContent} />
+            <MarkdownRenderer content={messageContent} messageId={message.id} />
           </div>
         ) : !isUser ? (
           <div className='text-blue-200 text-sm animate-pulse'>
