@@ -99,6 +99,13 @@ export class CanvasArtifactParser {
     startPos: number
   ): { success: boolean; endPos: number; attributes?: Record<string, string> } {
     const tagStart = content.indexOf(ARTIFACT_TAG_OPEN, startPos);
+    console.log('[CanvasParser] 🔍 parseArtifactStart:', {
+      startPos,
+      tagStart,
+      contentLength: content.length,
+      contentPreview: content.slice(startPos, startPos + 100),
+      lookingFor: ARTIFACT_TAG_OPEN,
+    });
     if (tagStart === -1) {
       return { success: false, endPos: startPos };
     }
@@ -305,9 +312,10 @@ export class CanvasArtifactParser {
         state.insideCode = false;
         pos = codeEnd + CODE_TAG_CLOSE.length;
 
-        // 检查后面是否直接跟着 artifact 结束标签
-        const artifactEnd = content.indexOf(ARTIFACT_TAG_CLOSE, pos);
-        if (artifactEnd !== -1 && artifactEnd === pos) {
+        // 跳过空白字符，检查后面是否有 artifact 结束标签
+        const nextPos = pos + content.slice(pos).search(/\S/);
+        const artifactEnd = content.indexOf(ARTIFACT_TAG_CLOSE, nextPos);
+        if (artifactEnd !== -1) {
           this.completeArtifact(messageId, state);
           pos = artifactEnd + ARTIFACT_TAG_CLOSE.length;
         }

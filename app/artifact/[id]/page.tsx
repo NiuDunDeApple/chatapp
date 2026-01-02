@@ -3,36 +3,31 @@
  *
  * 访问路径: /artifact/:id
  * 用于独立分享和预览 Canvas Artifact
+ *
+ * 分层架构：
+ * - 路由层: 当前文件
+ * - Service 层: artifactService
+ * - 数据层: app/database/artifacts.ts
  */
 
-import { getArtifactById } from '../../db/artifact-schema';
+import { artifactService } from '../../services/artifact.service';
 import { ArtifactView } from './ArtifactView';
 import { ArtifactNotFound } from './ArtifactNotFound';
-
-interface ArtifactRecord {
-  id: string;
-  title: string;
-  code_content: string;
-  code_language: string;
-  type: string;
-  created_at: string;
-  updated_at: string;
-}
 
 export default async function ArtifactPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  // 服务端获取 artifact 数据
+  // 服务端获取 artifact 数据（通过 Service 层）
   const { id } = await params;
-  const artifact = getArtifactById(id) as ArtifactRecord | null;
+  const artifact = await artifactService.getArtifact({ id });
 
   if (!artifact) {
     return <ArtifactNotFound artifactId={id} />;
   }
 
-  return <ArtifactView artifact={artifact} />;
+  return <ArtifactView artifact={artifactService.rowToResponse(artifact)} />;
 }
 
 // 生成静态页面（可选）

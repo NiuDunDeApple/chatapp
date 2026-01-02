@@ -11,11 +11,11 @@ import { useEffect, useRef } from 'react';
 interface ArtifactRecord {
   id: string;
   title: string;
-  code_content: string;
-  code_language: string;
+  codeContent: string;
+  codeLanguage: string;
   type: string;
-  created_at: string;
-  updated_at: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 interface ArtifactViewProps {
@@ -48,47 +48,31 @@ export function ArtifactView({ artifact }: ArtifactViewProps) {
       .replace(/import\s*\{[^}]*\}\s+from\s+['"]lucide-react['"];\s*/g, '')
       .trim();
 
-    // 常用 lucide 图标的 SVG 路径数据
-    const iconPaths: Record<string, string> = {
-      Plus: 'M5 12h14M12 5v14',
-      Minus: 'M5 12h14',
-      X: 'M18 6L6 18M6 6l12 12',
-      Check: 'M20 6L9 17l-5-5',
-      ChevronRight: 'M9 18l6-6-6-6',
-      ChevronLeft: 'M15 18l-6-6 6-6',
-      ChevronDown: 'M6 9l6 6 6-6',
-      ChevronUp: 'M18 15l-6-6-6 6',
-      Search: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z',
-      Settings:
-        'M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z',
-      FileCode: 'M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9zM13 2v7h7M10 13l-2 2 2 2M14 13l2 2-2 2',
-      Heart:
-        'M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z',
-      Star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
-      User: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z',
-    };
-
-    // 创建 lucide 图标的 React 组件代码
+    // 创建 lucide 图标的 React 组件代码（直接使用 lucide UMD）
     const iconComponents =
       icons.length > 0
         ? `
     // Lucide 图标组件
     ${icons
       .map((iconName) => {
-        const pathData = iconPaths[iconName] || 'M12 2L2 22h20L12 2z'; // 默认三角形
-        return `const ${iconName} = ({ size = 24, className = '', strokeWidth = 2, ...props }) => {
-      return React.createElement('svg', {
+        return `const ${iconName} = ({ size = 24, color = 'currentColor', strokeWidth = 2, className = '', ...props }) => {
+      const iconDef = window.lucide?.icons?.['${iconName}'] || null;
+      if (!iconDef) {
+        throw new Error('Lucide icon not found: ${iconName}');
+      }
+      const svgNode = window.lucide.createElement(iconDef, {
         width: size,
         height: size,
-        viewBox: '0 0 24 24',
-        fill: 'none',
-        stroke: 'currentColor',
-        strokeWidth: strokeWidth,
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
-        className: 'lucide lucide-${iconName.toLowerCase()} ' + className,
-        ...props
-      }, React.createElement('path', { d: '${pathData}' }));
+        stroke: color,
+        'stroke-width': strokeWidth,
+        class: 'lucide lucide-${iconName.toLowerCase()} ' + className
+      });
+      const svg = svgNode.outerHTML;
+      return React.createElement('span', {
+        ...props,
+        className: className,
+        dangerouslySetInnerHTML: { __html: svg }
+      });
     };`;
       })
       .join('\n    ')}
@@ -105,6 +89,7 @@ export function ArtifactView({ artifact }: ArtifactViewProps) {
   <!-- React 核心库 -->
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 
   <!-- Babel Standalone (JSX 转译) -->
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -170,7 +155,7 @@ ${iconComponents}
   // 更新 iframe 内容
   useEffect(() => {
     if (iframeRef.current) {
-      iframeRef.current.srcdoc = generateIframeHTML(artifact.code_content, artifact.title);
+      iframeRef.current.srcdoc = generateIframeHTML(artifact.codeContent, artifact.title);
     }
   }, [artifact]);
 

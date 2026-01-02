@@ -1,10 +1,11 @@
 /**
  * Database 层统一导出
- * 
+ *
  * 职责：数据访问层，负责所有数据库操作
  * - Supabase 客户端初始化
  * - Sessions 表 CRUD 操作
- * - 未来可扩展其他表的操作
+ * - Artifacts 表 CRUD 操作
+ * - Auth 相关操作
  */
 
 // 导出 Supabase 客户端
@@ -19,6 +20,24 @@ export {
   updateSessionName,
   deleteSession,
 } from './sessions';
+
+// 导出 Artifacts 相关操作和类型
+export {
+  type ArtifactRow,
+  type ArtifactInsert,
+  initArtifactTable,
+  upsertArtifact,
+  getArtifactById,
+  getArtifactsByMessageId,
+  getArtifactsBySessionId,
+  getArtifactsByUserId,
+  getRecentArtifacts,
+  deleteArtifact,
+  deleteArtifactsBySession,
+  updateArtifactExecution,
+  updateArtifactCode,
+  updateArtifactStatus,
+} from './artifacts';
 
 // 导出 Auth 相关操作
 export {

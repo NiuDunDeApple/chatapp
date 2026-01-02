@@ -26,109 +26,31 @@ interface CodePreviewPanelProps {
  * 生成 iframe HTML 模板
  */
 function generateIframeHTML(code: string, icons: string[] = []): string {
-  // 常用 lucide 图标的 SVG 路径数据
-  const iconPaths: Record<string, string> = {
-    Plus: 'M5 12h14M12 5v14',
-    Minus: 'M5 12h14',
-    X: 'M18 6L6 18M6 6l12 12',
-    Check: 'M20 6L9 17l-5-5',
-    ChevronRight: 'M9 18l6-6-6-6',
-    ChevronLeft: 'M15 18l-6-6 6-6',
-    ChevronDown: 'M6 9l6 6 6-6',
-    ChevronUp: 'M18 15l-6-6-6 6',
-    Search: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z',
-    Settings:
-      'M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z',
-    Trash:
-      'M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2',
-    Edit: 'M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z',
-    Copy: 'M8 17.929H6c-1.105 0-2-.912-2-2.036V5.036C4 3.91 4.895 3 6 3h8c1.105 0 2 .911 2 2.036v1.866m-6 .17h8c1.105 0 2 .91 2 2.035v10.857C20 21.09 19.105 22 18 22h-8c-1.105 0-2-.911-2-2.036V9.107c0-1.124.895-2.036 2-2.036z',
-    Download: 'M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3',
-    Upload: 'M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12',
-    Play: 'M5 3l14 9-14 9V3z',
-    Pause: 'M10 4H6v16h4V4zm8 0h-4v16h4V4z',
-    RefreshCw: 'M23 4v6h-6M1 20v-6h6M20.49 15a9 9 0 11-2.12-9.36L23 10',
-    Eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z M15 12a3 3 0 11-6 0 3 3 0 016 0z',
-    EyeOff:
-      'M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24M1 1l22 22',
-    Menu: 'M3 12h18M3 6h18M3 18h18',
-    MoreVertical:
-      'M12 12a2 2 0 100-4 2 2 0 000 4zm0 6a2 2 0 100-4 2 2 0 000 4zm0-12a2 2 0 100-4 2 2 0 000 4z',
-    AlertCircle:
-      'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zm-1-15v6h2V7h-2zm0 8v2h2v-2h-2z',
-    Info: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zm-1-15v2h2V7h-2zm0 4v8h2v-8h-2z',
-    Warning:
-      'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zM8 10l4 4 4-4',
-    Heart:
-      'M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z',
-    Star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
-    User: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z',
-    Mail: 'M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2zM22 6l-10 7L2 6',
-    Lock: 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9zm7 3a2 2 0 100 4 2 2 0 000-4z',
-    Unlock:
-      'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9zm7 3a2 2 0 100 4 2 2 0 000-4z',
-    Calendar:
-      'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z',
-    Clock:
-      'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zm-1-10V7h2v5l4 2-1 2-5-3z',
-    Filter: 'M22 3H2l8 9.46V19l4 2v-8.54L22 3z',
-    SortAsc: 'M3 6h18M3 12h18M3 18h18',
-    Globe:
-      'M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0zm-9-5a5 5 0 100 10 5 5 0 000-10z',
-    Phone:
-      'M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z',
-    Link: 'M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71',
-    ExternalLink:
-      'M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3',
-    ArrowRight: 'M5 12h14M12 5l7 7-7 7',
-    ArrowLeft: 'M19 12H5M12 19l-7-7 7-7',
-    ArrowUp: 'M12 19V5M5 12l7-7 7 7',
-    ArrowDown: 'M12 5v14M19 12l-7 7-7-7',
-    LogOut: 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9',
-    LogIn: 'M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3',
-    Home: 'M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z',
-    Folder:
-      'M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z',
-    File: 'M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z',
-    Image:
-      'M21 19V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2zM11 5l6 6-6 6-6-6 6-6z',
-    Video:
-      'M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z',
-    Music: 'M9 18V5l12-2v13M9 9l12-2',
-    Mic: 'M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3zM6 12a6 6 0 0012 0M6 12v4a6 6 0 0012 0v-4',
-    Volume:
-      'M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14',
-    Sun: 'M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z',
-    Moon: 'M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z',
-    Zap: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
-    Bluetooth: 'M7.5 8.5l9 5-9 5V8.5zm2-4v18',
-    Wifi: 'M5 12.55a11 11 0 0114.08 0M1.42 9a16 16 0 0121.16 0M8.53 16.11a6 6 0 016.95 0M12 20h.01',
-    Battery:
-      'M17 6H5a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2v-3l2 1v-6l-2 1V8a2 2 0 00-2-2z',
-    Cpu: 'M16 5h.01M7 5h.01M7 19h.01M16 19h.01M5 5h14M5 9h14M5 13h14M5 17h14M5 21h14M5 3h14M3 5v14M7 3v18M11 3v18M15 3v18M19 3v18M21 5v14',
-  };
-
-  // 创建 lucide 图标的 React 组件代码
+  // 创建 lucide 图标的 React 组件代码（直接使用 lucide UMD）
   const iconComponents =
     icons.length > 0
       ? `
     // Lucide 图标组件
     ${icons
       .map((iconName) => {
-        const pathData = iconPaths[iconName] || 'M12 2L2 22h20L12 2z'; // 默认三角形
-        return `const ${iconName} = ({ size = 24, className = '', strokeWidth = 2, ...props }) => {
-      return React.createElement('svg', {
+        return `const ${iconName} = ({ size = 24, color = 'currentColor', strokeWidth = 2, className = '', ...props }) => {
+      const iconDef = window.lucide?.icons?.['${iconName}'] || null;
+      if (!iconDef) {
+        throw new Error('Lucide icon not found: ${iconName}');
+      }
+      const svgNode = window.lucide.createElement(iconDef, {
         width: size,
         height: size,
-        viewBox: '0 0 24 24',
-        fill: 'none',
-        stroke: 'currentColor',
-        strokeWidth: strokeWidth,
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
-        className: 'lucide lucide-${iconName.toLowerCase()} ' + className,
-        ...props
-      }, React.createElement('path', { d: '${pathData}' }));
+        stroke: color,
+        'stroke-width': strokeWidth,
+        class: 'lucide lucide-${iconName.toLowerCase()} ' + className
+      });
+      const svg = svgNode.outerHTML;
+      return React.createElement('span', {
+        ...props,
+        className: className,
+        dangerouslySetInnerHTML: { __html: svg }
+      });
     };`;
       })
       .join('\n    ')}
@@ -144,6 +66,7 @@ function generateIframeHTML(code: string, icons: string[] = []): string {
   <!-- React 核心库 -->
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 
   <!-- Babel Standalone (JSX 转译) -->
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>

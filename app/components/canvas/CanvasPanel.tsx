@@ -8,7 +8,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, Copy, Download } from 'lucide-react';
+import { X, Copy, Download, Share, Check, Loader2 } from 'lucide-react';
 import type { CanvasArtifact, CanvasStatus } from '../../canvas/canvas-types';
 import { CodePreviewPanel } from './CodePreviewPanel';
 import { canvasStore } from '../../hooks/useCanvasArtifacts';
@@ -26,6 +26,7 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
   const [executionStatus, setExecutionStatus] = useState<CanvasStatus>('ready');
   const [consoleOutput, setConsoleOutput] = useState<string[]>([]);
   const [executionError, setExecutionError] = useState('');
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
 
   // 同步 artifact 代码到编辑器
   useEffect(() => {
@@ -102,6 +103,93 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
     a.download = `${artifact.id}.jsx`;
     a.click();
     URL.revokeObjectURL(url);
+  }, [artifact, code]);
+
+  // 保存到数据库
+  const handleSave = useCallback(async () => {
+    if (!artifact) {
+      console.log('❌ 保存失败: artifact 为 null');
+      return;
+    }
+
+    console.log('=== Canvas 保存开始 ===');
+    console.log('📦 Artifact 信息:', {
+      id: artifact.id,
+      messageId: artifact.messageId,
+      sessionId: artifact.sessionId,
+      title: artifact.title,
+      type: artifact.type,
+    });
+    console.log('💻 代码信息:', {
+      language: artifact.code.language,
+      length: code.length,
+      lines: code.split('\n').length,
+      preview: code.slice(0, 100),
+    });
+
+    setSaveStatus('saving');
+    try {
+      // 从 localStorage 获取认证 token
+      const token = localStorage.getItem('auth_token');
+      console.log('🔑 Token 状态:', token ? `存在 (${token.slice(0, 20)}...)` : '不存在');
+
+      const requestBody = {
+        id: artifact.id,
+        messageId: artifact.messageId,
+        sessionId: artifact.sessionId,
+        title: artifact.title,
+        type: artifact.type,
+        codeContent: code,
+        codeLanguage: artifact.code.language,
+        status: artifact.status,
+        currentVersion: artifact.currentVersion,
+      };
+      console.log('📤 发送请求体:', JSON.stringify(requestBody, null, 2));
+
+      const response = await fetch('/api/artifacts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token && { 'Authorization': `Bearer ${token}` }),
+        },
+        body: JSON.stringify(requestBody),
+      });
+
+      console.log('📥 响应状态:', response.status, response.statusText);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ 保存 artifact 失败:', errorText);
+        console.error('❌ 完整响应:', {
+          status: response.status,
+          statusText: response.statusText,
+          headers: Object.fromEntries(response.headers.entries()),
+          body: errorText,
+        });
+        setSaveStatus('error');
+        // 2秒后重置状态
+        setTimeout(() => setSaveStatus('idle'), 2000);
+        return;
+      }
+
+      const result = await response.json();
+      console.log('✅ Artifact 已保存到数据库:', result);
+      console.log('=== Canvas 保存完成 ===\n');
+
+      setSaveStatus('success');
+      // 2秒后重置状态
+      setTimeout(() => setSaveStatus('idle'), 2000);
+    } catch (error) {
+      console.error('❌ 保存 artifact 到数据库时出错:', error);
+      console.error('错误详情:', error instanceof Error ? {
+        name: error.name,
+        message: error.message,
+        stack: error.stack,
+      } : error);
+      console.log('=== Canvas 保存失败 ===\n');
+      setSaveStatus('error');
+      setTimeout(() => setSaveStatus('idle'), 2000);
+    }
   }, [artifact, code]);
 
   // ESC 键关闭
@@ -188,6 +276,31 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
           </button>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            onClick={handleSave}
+            disabled={saveStatus === 'saving'}
+            className={`p-2 rounded-lg transition-colors flex items-center gap-1.5 ${
+              saveStatus === 'success'
+                ? 'bg-green-500/20 text-green-400'
+                : saveStatus === 'error'
+                ? 'bg-red-500/20 text-red-400'
+                : saveStatus === 'saving'
+                ? 'opacity-50 cursor-not-allowed'
+                : 'hover:bg-white/10'
+            }`}
+            title="保存到数据库"
+          >
+            {saveStatus === 'saving' ? (
+              <Loader2 className="w-4 h-4 text-slate-400 animate-spin" />
+            ) : saveStatus === 'success' ? (
+              <Check className="w-4 h-4" />
+            ) : (
+              <Share className="w-4 h-4 text-slate-400" />
+            )}
+            <span className="text-xs">
+              {saveStatus === 'saving' ? '保存中...' : saveStatus === 'success' ? '已保存' : saveStatus === 'error' ? '失败' : '保存'}
+            </span>
+          </button>
           <button
             onClick={handleCopy}
             className="p-2 hover:bg-white/10 rounded-lg transition-colors"
