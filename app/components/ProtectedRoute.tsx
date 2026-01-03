@@ -46,18 +46,18 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
  */
 function AuthFormWrapper() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const { setUser, setToken } = useAuth();
+  const { setUser } = useAuth();
 
-  const handleSuccess = async (sessionData?: { user: any; session: any }) => {
+  const handleSuccess = async (sessionData?: { user: any }) => {
     // 登录成功后，直接设置用户信息
+    // Cookie 由后端自动设置，无需手动管理
     // 注册时如果需要邮箱验证，不会调用这个函数
-    if (sessionData?.user && sessionData?.session) {
+    if (sessionData?.user) {
       setUser({
         id: sessionData.user.id,
         email: sessionData.user.email,
-        name: sessionData.user.user_metadata?.name || sessionData.user.email,
+        name: sessionData.user.name || sessionData.user.email,
       });
-      setToken(sessionData.session.access_token);
     }
   };
 

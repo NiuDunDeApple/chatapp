@@ -7,8 +7,17 @@ import { authService } from '@/app/services';
  * 当用户点击邮件中的验证链接时，Supabase 会重定向到这个路由
  * 路由参数包含验证码，我们需要用它交换 session
  *
- * GET /auth/callback?code=...
+ * GET /api/auth/callback?code=...
  */
+
+const COOKIE_NAME = 'sb-access-token';
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+  maxAge: 60 * 60 * 24 * 7, // 7 天
+};
 
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
@@ -36,14 +45,15 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      // 验证成功，保存 token 到 localStorage（通过 URL 参数传递）
+      // 验证成功，设置 cookie 并重定向到首页
       const redirectUrl = new URL('/', request.url);
+      const response = NextResponse.redirect(redirectUrl);
+
       if (data.session?.access_token) {
-        redirectUrl.searchParams.set('access_token', data.session.access_token);
-        redirectUrl.searchParams.set('refresh_token', data.session.refresh_token);
+        response.cookies.set(COOKIE_NAME, data.session.access_token, COOKIE_OPTIONS);
       }
 
-      return NextResponse.redirect(redirectUrl);
+      return response;
     } catch (err) {
       console.error('验证回调错误:', err);
       return NextResponse.redirect(

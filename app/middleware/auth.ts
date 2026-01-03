@@ -6,6 +6,9 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY!;
 const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
+// Cookie 名称
+const COOKIE_NAME = 'sb-access-token';
+
 /**
  * 认证用户信息接口
  */
@@ -27,6 +30,7 @@ export interface AuthResult {
 
 /**
  * 从请求中提取和验证 token
+ * 优先从 cookie 读取，如果没有则从 Authorization header 读取
  * 返回用户信息、token 和认证后的客户端
  *
  * @param request - Next.js 请求对象
@@ -34,27 +38,23 @@ export interface AuthResult {
  */
 export async function authenticateRequest(request: NextRequest): Promise<AuthResult> {
   try {
-    // 1. 获取 Authorization header
-    const authHeader = request.headers.get('authorization');
+    // 1. 优先从 cookie 获取 token
+    let token = request.cookies.get(COOKIE_NAME)?.value;
 
-    if (!authHeader) {
-      return {
-        user: null,
-        token: null,
-        client: null,
-        error: '缺少认证 token'
-      };
+    // 2. 如果 cookie 中没有，尝试从 Authorization header 获取（兼容旧客户端）
+    if (!token) {
+      const authHeader = request.headers.get('authorization');
+      if (authHeader?.startsWith('Bearer ')) {
+        token = authHeader.substring(7);
+      }
     }
-
-    // 2. 提取 Bearer token
-    const token = authHeader.replace('Bearer ', '');
 
     if (!token) {
       return {
         user: null,
         token: null,
         client: null,
-        error: '无效的 token 格式'
+        error: '缺少认证 token'
       };
     }
 

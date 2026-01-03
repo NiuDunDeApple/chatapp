@@ -1,6 +1,6 @@
 /**
  * 统一的 API 请求工具
- * 自动处理认证 token、错误处理等
+ * Cookie 由浏览器自动携带，无需手动处理 token
  */
 
 /**
@@ -13,17 +13,13 @@ export async function fetchWithAuth(
   url: string,
   options: RequestInit = {}
 ): Promise<Response> {
-  // 从 localStorage 获取 token
-  const token = localStorage.getItem('auth_token')
-
   // 构建请求头
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
     ...options.headers,
-    ...(token && { 'Authorization': `Bearer ${token}` })
   }
 
-  // 发送请求
+  // 发送请求（Cookie 由浏览器自动携带）
   return fetch(url, {
     ...options,
     headers
