@@ -18,7 +18,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { artifactService } from '../../services/artifact.service';
 import { withAuth } from '@/app/middleware/auth';
-import { upsertArtifact } from '@/app/database/artifacts';
 
 /**
  * GET - 获取 artifact(s)
@@ -108,33 +107,31 @@ export const POST = withAuth(async (request: NextRequest, auth) => {
     });
     console.log('🔑 Auth Client 类型:', auth.client.constructor.name);
 
-    // 使用认证后的客户端直接调用数据库层（绕过 Service 层以支持 RLS）
-    const upsertResult = await upsertArtifact(
+    // ✅ 调用 Service 层，传递认证客户端（符合 CLAUDE.md 规范）
+    const result = await artifactService.createArtifact(
       {
         id: body.id,
-        message_id: body.messageId,
-        session_id: body.sessionId,
+        messageId: body.messageId,
+        sessionId: body.sessionId,
         title: body.title,
         type: body.type,
-        code_content: body.codeContent,
-        code_language: body.codeLanguage,
+        codeContent: body.codeContent,
+        codeLanguage: body.codeLanguage,
         status: body.status,
-        current_version: body.currentVersion,
-        execution_output: body.executionOutput,
-        execution_error: body.executionError,
-        execution_console: body.executionConsole,
+        currentVersion: body.currentVersion,
+        executionOutput: body.executionOutput,
+        executionError: body.executionError,
+        executionConsole: body.executionConsole,
         metadata: body.metadata,
-        user_id: auth.user.id,  // 从 auth 中获取 userId
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        userId: auth.user.id,  // 从 auth 中获取 userId
       },
-      auth.client  // 使用认证后的客户端（带有用户 token，用于 RLS）
+      auth.client  // ✅ 通过 Service 层传递认证客户端
     );
 
     console.log('✅ Upsert 成功:', { id: body.id });
     console.log('=== /api/artifacts POST 完成 ===\n');
 
-    return NextResponse.json({ id: body.id, success: true });
+    return NextResponse.json(result);
   } catch (error) {
     console.error('❌ /api/artifacts POST 错误:');
     console.error('错误类型:', error.constructor.name);

@@ -14,6 +14,7 @@ import type {
   ArtifactRow,
   ArtifactInsert,
 } from '@/app/database/artifacts';
+import { SupabaseClient } from '@supabase/supabase-js';
 import {
   upsertArtifact,
   getArtifactById,
@@ -102,12 +103,17 @@ export interface UpdateArtifactExecutionInput {
 export class ArtifactService {
   /**
    * 创建或更新 Artifact
+   * @param input Artifact 数据
+   * @param client 可选的认证客户端（用于 RLS 策略）
    */
-  async createArtifact(input: CreateArtifactInput): Promise<{ id: string; success: boolean }> {
-    // 数据验证
+  async createArtifact(
+    input: CreateArtifactInput,
+    client?: SupabaseClient
+  ): Promise<{ id: string; success: boolean }> {
+    // ✅ 数据验证
     this.validateArtifactInput(input);
 
-    // 转换为数据库格式
+    // ✅ 转换为数据库格式
     const artifactData: ArtifactInsert = {
       id: input.id,
       message_id: input.messageId,
@@ -127,7 +133,8 @@ export class ArtifactService {
       updated_at: new Date().toISOString(),
     };
 
-    await upsertArtifact(artifactData);
+    // ✅ 调用数据访问层，传递认证客户端
+    await upsertArtifact(artifactData, client);
 
     return { id: input.id, success: true };
   }
