@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await authService.signIn(email, password);
 
     if (error) {
-      console.error('登录错误:', error);
+      console.error('登录错误:', error.message);
       return NextResponse.json(
         { error: '邮箱或密码错误' },
         { status: 401 }
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     return response;
 
   } catch (error) {
-    console.error('登录 API 错误:', error);
+    console.error('登录 API 错误:', error instanceof Error ? error.message : String(error));
     return NextResponse.json(
       { error: '服务器错误，请稍后重试' },
       { status: 500 }

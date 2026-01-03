@@ -90,6 +90,7 @@ export async function authenticateRequest(request: NextRequest): Promise<AuthRes
       client: authenticatedClient
     };
   } catch (error) {
+    console.error('认证过程出错:', error);
     return {
       user: null,
       token: null,

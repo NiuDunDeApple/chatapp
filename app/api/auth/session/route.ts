@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('获取会话 API 错误:', error);
+    console.error('获取会话 API 错误:', error instanceof Error ? error.message : String(error));
     return NextResponse.json(
       { user: null },
       { status: 500 }
