@@ -18,8 +18,10 @@ interface SessionSidebarProps {
   currentSessionId: string;
   /** 会话列表数据 */
   sessions: Session[];
-  /** 是否正在加载 */
+  /** 是否正在加载会话列表 */
   isLoading?: boolean;
+  /** 是否正在切换会话（加载历史记录） */
+  isSwitchingSession?: boolean;
   /** 选择会话的回调 */
   onSelect: (id: string) => void;
   /** 创建新会话的回调 */
@@ -54,6 +56,7 @@ export default function SessionSidebar({
   currentSessionId,
   sessions,
   isLoading = false,
+  isSwitchingSession = false,
   onSelect,
   onNew,
   onDelete,
@@ -167,7 +170,7 @@ export default function SessionSidebar({
                   currentSessionId === session.id
                     ? 'bg-white/10 text-slate-200 shadow-sm border border-white/5'
                     : 'hover:bg-white/5 text-slate-400 hover:text-slate-200 border border-transparent'
-                }`}
+                } ${isSwitchingSession && currentSessionId === session.id ? 'opacity-50 pointer-events-none' : ''}`}
                 onClick={() => onSelect(session.id)}
               >
                 {/* 当前会话指示器 */}
@@ -192,9 +195,17 @@ export default function SessionSidebar({
                     onClick={(e) => e.stopPropagation()}
                   />
                 ) : (
-                  <span className='flex-1 truncate text-sm'>
-                    {getSessionTitle(session)}
-                  </span>
+                  <div className='flex-1 flex items-center gap-2 min-w-0'>
+                    <span className='flex-1 truncate text-sm'>
+                      {getSessionTitle(session)}
+                    </span>
+                    {isSwitchingSession && currentSessionId === session.id && (
+                      <div className='flex items-center gap-1'>
+                        <div className='w-2 h-2 bg-blue-400 rounded-full animate-pulse'></div>
+                        <span className='text-xs text-blue-400'>加载中...</span>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 {/* 悬停操作按钮(重命名和删除) */}

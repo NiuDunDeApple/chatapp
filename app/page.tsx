@@ -200,15 +200,10 @@ export default function ChatPage() {
     setHasUserMessage, // 设置是否有用户消息(用于判断是否需要更新会话名)
   } = useSessionManager();
 
-  console.log(
-    '%c Line:143 🍏 sessions',
-    'color:#3f7cff',
-    JSON.parse(JSON.stringify(messages))
-  );
   // ==================== 历史记录加载 ====================
   // 使用 useChatHistory hook 自动加载会话历史
   // 当 sessionId 变化时,会自动触发历史记录加载
-  useChatHistory(sessionId, loadMessages, setHasUserMessage);
+  const { isLoadingHistory } = useChatHistory(sessionId, loadMessages, setHasUserMessage);
 
   // ==================== 消息发送 ====================
   // 使用 useSendMessage hook 处理消息发送逻辑
@@ -248,6 +243,7 @@ export default function ChatPage() {
           currentSessionId={sessionId}
           sessions={sessions}
           isLoading={sessionsLoading}
+          isSwitchingSession={isLoadingHistory}
           onSelect={selectSession}
           onNew={resetCurrentSession}
           onDelete={deleteSession}
@@ -270,6 +266,7 @@ export default function ChatPage() {
                 <MessageList
                   messages={messages}
                   isLoading={isLoading}
+                  isLoadingHistory={isLoadingHistory}
                   onSuggestionClick={handleSuggestionClick}
                 />
               </div>

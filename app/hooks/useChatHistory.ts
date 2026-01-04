@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react'
+import { useEffect, useCallback, useState } from 'react'
 import { mapStoredMessagesToChatMessages, HumanMessage, AIMessage } from '@langchain/core/messages'
 import type { Message } from '../components/MessageBubble'
 import { canvasStore } from './useCanvasArtifacts'
@@ -26,6 +26,9 @@ export function useChatHistory(
   onLoadMessages: (messages: Message[]) => void,
   onHasUserMessage: (hasUser: boolean) => void
 ) {
+  // 历史记录加载状态
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false)
+
   /**
    * 加载历史消息
    *
@@ -37,21 +40,15 @@ export function useChatHistory(
    * @param threadId - 要加载的会话 ID
    */
   const loadHistory = useCallback(async (threadId: string) => {
-    console.log('%c 开始加载历史', 'color:#2196F3; font-weight:bold', { threadId })
-
     // 清空之前的 artifacts
     canvasStore.clear()
+
+    setIsLoadingHistory(true)
 
     try {
       // 1. 请求历史记录
       const res = await fetchWithAuth(`/api/chat?thread_id=${threadId}`)
       const data = await res.json()
-
-      console.log('%c API 返回数据', 'color:#FF9800', {
-        hasHistory: Array.isArray(data.history),
-        historyLength: data.history?.length,
-        rawData: data
-      })
 
       if (Array.isArray(data.history) && data.history.length > 0) {
         let historyMsgs: Message[] = []
@@ -60,13 +57,7 @@ export function useChatHistory(
           // 2. 使用 LangChain 的反序列化方法重建消息对象
           // 首先确保数据是纯 JSON 对象
           const serializedData = JSON.parse(JSON.stringify(data.history))
-          console.log('%c 序列化数据', 'color:#00BCD4', { serializedData })
-
           historyMsgs = mapStoredMessagesToChatMessages(serializedData) as Message[]
-          console.log('%c 反序列化后的消息', 'color:#ed9ec7', {
-            count: historyMsgs.length,
-            messages: historyMsgs
-          })
         } catch (deserializeError) {
           console.error('反序列化失败，尝试手动重建:', deserializeError)
 
@@ -148,6 +139,8 @@ export function useChatHistory(
       console.error('加载历史记录失败:', error)
       onLoadMessages([])
       onHasUserMessage(false)
+    } finally {
+      setIsLoadingHistory(false)
     }
   }, [onLoadMessages, onHasUserMessage])
 
@@ -165,5 +158,5 @@ export function useChatHistory(
     loadHistory(sessionId)
   }, [sessionId, loadHistory, onLoadMessages, onHasUserMessage])
 
-  return { loadHistory }
+  return { loadHistory, isLoadingHistory }
 }

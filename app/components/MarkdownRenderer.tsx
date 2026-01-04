@@ -33,7 +33,6 @@ export function MarkdownRenderer({
 
   // 处理 canvasArtifact 标签的自定义渲染
   const handleOpenArtifact = React.useCallback((artifactId: string) => {
-    console.log('🎯 打开 Canvas 预览，artifact:', artifactId);
     canvasStore.setActiveArtifactId(artifactId);
     canvasStore.setIsCanvasVisible(true, 'preview'); // 点击卡片打开到预览模式
   }, []);

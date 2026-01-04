@@ -64,11 +64,6 @@ export function useSessionManager() {
     fetchSessions()
   }, [fetchSessions])
 
-  // 当前会话变化时重新获取列表(确保列表包含新会话)
-  useEffect(() => {
-    fetchSessions()
-  }, [sessionId, fetchSessions])
-
   // ==================== 会话操作 ====================
   /**
    * 创建新会话

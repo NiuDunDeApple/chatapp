@@ -39,7 +39,6 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
   useEffect(() => {
     if (isVisible) {
       const initialTab = canvasStore.getInitialTab();
-      console.log('🎯 Canvas 面板打开，设置初始标签页:', initialTab);
       setActiveTab(initialTab);
       // 重置为默认值，避免影响下次打开
       canvasStore.resetInitialTab();
@@ -52,11 +51,9 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
 
     if (artifact.isStreaming) {
       // 流式生成中：保持在代码编辑器，实时展示代码更新
-      console.log('📝 代码生成中，保持在编辑器视图');
       setActiveTab('editor');
     } else if (artifact.status === 'ready') {
       // 生成完成：自动切换到预览页面
-      console.log('🎬 代码生成完成，切换到预览视图');
       setActiveTab('preview');
     }
   }, [artifact?.isStreaming, artifact?.status]);
@@ -108,30 +105,13 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
   // 保存到数据库
   const handleSave = useCallback(async () => {
     if (!artifact) {
-      console.log('❌ 保存失败: artifact 为 null');
       return;
     }
-
-    console.log('=== Canvas 保存开始 ===');
-    console.log('📦 Artifact 信息:', {
-      id: artifact.id,
-      messageId: artifact.messageId,
-      sessionId: artifact.sessionId,
-      title: artifact.title,
-      type: artifact.type,
-    });
-    console.log('💻 代码信息:', {
-      language: artifact.code.language,
-      length: code.length,
-      lines: code.split('\n').length,
-      preview: code.slice(0, 100),
-    });
 
     setSaveStatus('saving');
     try {
       // 从 localStorage 获取认证 token
       const token = localStorage.getItem('auth_token');
-      console.log('🔑 Token 状态:', token ? `存在 (${token.slice(0, 20)}...)` : '不存在');
 
       const requestBody = {
         id: artifact.id,
@@ -144,7 +124,6 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
         status: artifact.status,
         currentVersion: artifact.currentVersion,
       };
-      console.log('📤 发送请求体:', JSON.stringify(requestBody, null, 2));
 
       const response = await fetch('/api/artifacts', {
         method: 'POST',
@@ -155,17 +134,9 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
         body: JSON.stringify(requestBody),
       });
 
-      console.log('📥 响应状态:', response.status, response.statusText);
-
       if (!response.ok) {
         const errorText = await response.text();
         console.error('❌ 保存 artifact 失败:', errorText);
-        console.error('❌ 完整响应:', {
-          status: response.status,
-          statusText: response.statusText,
-          headers: Object.fromEntries(response.headers.entries()),
-          body: errorText,
-        });
         setSaveStatus('error');
         // 2秒后重置状态
         setTimeout(() => setSaveStatus('idle'), 2000);
@@ -173,20 +144,12 @@ export function CanvasPanel({ artifact, isVisible, onClose, onUpdateCode }: Canv
       }
 
       const result = await response.json();
-      console.log('✅ Artifact 已保存到数据库:', result);
-      console.log('=== Canvas 保存完成 ===\n');
 
       setSaveStatus('success');
       // 2秒后重置状态
       setTimeout(() => setSaveStatus('idle'), 2000);
     } catch (error) {
       console.error('❌ 保存 artifact 到数据库时出错:', error);
-      console.error('错误详情:', error instanceof Error ? {
-        name: error.name,
-        message: error.message,
-        stack: error.stack,
-      } : error);
-      console.log('=== Canvas 保存失败 ===\n');
       setSaveStatus('error');
       setTimeout(() => setSaveStatus('idle'), 2000);
     }

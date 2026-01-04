@@ -62,8 +62,6 @@ async function saveArtifactToDb(artifact: CanvasArtifact) {
     })
     if (!response.ok) {
       console.error('保存 artifact 失败:', await response.text())
-    } else {
-      console.log('✅ Artifact 已保存到数据库:', artifact.id)
     }
   } catch (error) {
     console.error('保存 artifact 到数据库时出错:', error)
@@ -87,14 +85,10 @@ export function useSendMessage({
 }: UseSendMessageParams) {
   // 使用 useMemo 创建 Canvas 解析器实例并设置回调（只初始化一次）
   const canvasParser = useMemo(() => {
-    console.log('[useSendMessage] 🏗️ 创建 Canvas 解析器实例并设置回调')
-
     const parser = getCanvasParser()
 
     parser.setCallbacks({
       onArtifactStart: (metadata) => {
-        console.log('[CanvasCallback] 🎨 onArtifactStart 触发:', metadata)
-
         // 创建 artifact 数据
         canvasStore.setArtifact(metadata.messageId, {
           id: metadata.id,
@@ -111,18 +105,11 @@ export function useSendMessage({
         })
 
         // 自动打开右侧 Canvas 面板并激活当前 artifact（打开到编辑器模式）
-        console.log('[CanvasCallback] 🚀 自动打开 Canvas 面板到编辑器模式，激活 artifact:', metadata.id)
         canvasStore.setActiveArtifactId(metadata.id)
         canvasStore.setIsCanvasVisible(true, 'editor') // 🎯 打开到编辑器模式
       },
 
       onCodeUpdate: (data) => {
-        console.log('[CanvasCallback] 🔄 onCodeUpdate 触发:', {
-          artifactId: data.artifactId,
-          contentLength: data.content.length,
-          preview: data.content.slice(0, 50),
-        })
-
         // 🔥 实时更新代码内容（流式累积）
         const artifact = canvasStore.getArtifact(data.messageId, data.artifactId)
         if (artifact) {
@@ -138,22 +125,11 @@ export function useSendMessage({
       },
 
       onCodeComplete: (data) => {
-        console.log('[CanvasCallback] ✅ onCodeComplete 触发:', {
-          language: data.language,
-          contentLength: data.content.length,
-          preview: data.content.slice(0, 50),
-        })
         // onCodeComplete 已经被 onArtifactComplete 取代
         // 这里不再需要更新，避免重复
       },
 
       onArtifactComplete: (artifact) => {
-        console.log('[CanvasCallback] 🎉 onArtifactComplete 触发:', {
-          id: artifact.id,
-          title: artifact.title,
-          type: artifact.type,
-          codeLength: artifact.code.content.length,
-        })
         // 更新 store
         const existing = canvasStore.getArtifact(artifact.messageId, artifact.id)
         const currentVersion = existing ? existing.currentVersion + 1 : 1
@@ -174,7 +150,6 @@ export function useSendMessage({
         canvasStore.setArtifact(artifact.messageId, updatedArtifact)
 
         // 保存到数据库
-        console.log('[CanvasCallback] 💾 准备保存 Artifact 到数据库:', artifact.id)
         saveArtifactToDb(updatedArtifact)
       },
 
@@ -275,12 +250,6 @@ export function useSendMessage({
       let newSessionId: string | null = null // 记录新创建的会话 ID
       let canvasFullContent = ''  // Canvas 解析用的完整内容缓冲
 
-      // 获取 Canvas 解析器实例（使用 useMemo 中创建的实例）
-      console.log('[StreamHandler] 🔧 使用解析器实例:', {
-        parserExists: !!canvasParser,
-        hasCallbacks: !!(canvasParser as any).callbacks,
-      })
-
       // 6. 逐块读取响应流
       while (true) {
         const { done, value } = await reader.read()
@@ -301,7 +270,6 @@ export function useSendMessage({
 
               // 处理新会话 ID
               if (data.type === 'session' && data.thread_id) {
-                console.log('收到新会话 ID:', data.thread_id)
                 newSessionId = data.thread_id
                 // 注意：不在这里立即设置 sessionId，避免触发历史加载覆盖当前消息
                 // 将在流结束后设置
@@ -311,13 +279,6 @@ export function useSendMessage({
                 // Canvas 解析：累积内容并解析
                 canvasFullContent += data.content
 
-                console.log('[StreamHandler] 📦 收到 chunk，开始解析:', {
-                  messageId: assistantMessage.id,
-                  chunkLength: data.content.length,
-                  totalLength: canvasFullContent.length,
-                  preview: data.content.slice(0, 30),
-                })
-
                 canvasParser.parse(assistantMessage.id!, data.content)
 
                 // 正常更新消息内容
@@ -325,14 +286,12 @@ export function useSendMessage({
               }
               // 处理工具调用
               else if (data.type === 'tool_calls' && data.tool_calls) {
-                console.log('收到工具调用:', data.tool_calls)
                 updateToolCalls(assistantMessage.id!, data.tool_calls)
               }
               // 处理工具执行结果
               else if (data.type === 'tool_result' && data.name) {
                 // 兼容新旧格式：优先使用 data.data.output，降级到 data.output
                 const output = data.data?.output ?? data.output
-                console.log('收到工具结果:', data.name, output)
                 updateToolResult(assistantMessage.id!, data.name, output)
               }
               // 处理工具执行错误
@@ -346,7 +305,6 @@ export function useSendMessage({
               else if (data.type === 'end') {
                 // 从最终消息中提取工具调用信息(如果有)
                 if (data.message && data.message.tool_calls) {
-                  console.log('从最终消息中提取工具调用:', data.message.tool_calls)
                   updateToolCalls(assistantMessage.id!, data.message.tool_calls)
                 }
                 finishStreaming(assistantMessage.id!)

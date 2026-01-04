@@ -9,7 +9,6 @@ import type { Message, ToolCall } from '../components/MessageBubble'
 export function useChatMessages() {
   // 消息列表状态,默认为空 (不再显示初始欢迎消息)
   const [messages, setMessages] = useState<Message[]>(() => {
-    console.log('%c useChatMessages 初始化', 'color:#9C27B0; font-weight:bold')
     return []
   })
   // 加载状态,标识是否正在发送/接收消息
@@ -78,24 +77,13 @@ export function useChatMessages() {
    * @param messageId - 消息 ID
    */
   const finishStreaming = useCallback((messageId: string) => {
-    console.log('%c 完成流式传输', 'color:#2196F3; font-weight:bold', { messageId })
     setMessages(prev => prev.map(msg => {
       if (msg.id === messageId) {
-        console.log('%c 流式传输前的消息', 'color:#9C27B0; font-weight:bold', {
-          content: msg.content,
-          toolCallResults: msg.toolCallResults,
-          tool_calls: msg.tool_calls
-        })
         // 创建新对象以确保 React 检测到变化，保留所有属性
         const updated = {
           ...msg,
           isStreaming: false
         } as Message
-        console.log('%c 流式传输后的消息', 'color:#4CAF50; font-weight:bold', {
-          content: updated.content,
-          toolCallResults: updated.toolCallResults,
-          tool_calls: updated.tool_calls
-        })
         return updated
       }
       return msg
@@ -128,15 +116,9 @@ export function useChatMessages() {
    * @param toolCalls - 工具调用数组
    */
   const updateToolCalls = useCallback((messageId: string, toolCalls: ToolCall[]) => {
-    console.log('%c 更新工具调用', 'color:#FF9800; font-weight:bold', {
-      messageId,
-      toolCalls,
-      count: toolCalls.length
-    })
     setMessages(prev => prev.map(msg => {
       if (msg.id === messageId) {
         const updatedMsg = { ...msg, toolCallResults: toolCalls } as Message
-        console.log('%c 工具调用已更新', 'color:#4CAF50; font-weight:bold', updatedMsg)
         return updatedMsg
       }
       return msg
@@ -206,20 +188,8 @@ export function useChatMessages() {
    * @param historyMessages - 历史消息数组
    */
   const loadMessages = useCallback((historyMessages: Message[]) => {
-    console.log('%c 加载历史消息', 'color:#4CAF50; font-weight:bold', {
-      count: historyMessages.length,
-      messages: historyMessages
-    })
     setMessages(historyMessages.length > 0 ? historyMessages : [])
   }, [])
-
-  // 监控 messages 状态变化
-  useEffect(() => {
-    console.log('%c Messages 状态更新', 'color:#E91E63; font-weight:bold', {
-      count: messages.length,
-      messages
-    })
-  }, [messages])
 
   return {
     messages,
