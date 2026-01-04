@@ -265,7 +265,7 @@ export class ArtifactService {
     }
 
     // 验证类型
-    const validTypes = ['component', 'page', 'layout', 'hook', 'other'];
+    const validTypes = ['react', 'component', 'page', 'layout', 'hook', 'other'];
     if (input.type && !validTypes.includes(input.type)) {
       throw new Error(`无效的 Artifact 类型: ${input.type}`);
     }

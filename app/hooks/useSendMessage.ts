@@ -4,6 +4,7 @@ import { getCanvasParser } from '../canvas/CanvasArtifactParser'
 import { canvasStore } from './useCanvasArtifacts'
 import type { CanvasArtifact } from '../canvas/canvas-types'
 import { streamPost } from '@/app/utils/api'
+import { saveArtifactToDb } from '@/app/utils/artifacts'
 
 /**
  * 消息发送 Hook 的参数接口
@@ -43,26 +44,9 @@ interface UseSendMessageParams {
 /**
  * 保存 artifact 到数据库（通过 API）
  */
-async function saveArtifactToDb(artifact: CanvasArtifact) {
+async function persistArtifactToDb(artifact: CanvasArtifact) {
   try {
-    const response = await fetch('/api/artifacts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: artifact.id,
-        messageId: artifact.messageId,
-        sessionId: artifact.sessionId,
-        title: artifact.title,
-        type: artifact.type,
-        codeContent: artifact.code.content,
-        codeLanguage: artifact.code.language,
-        status: artifact.status,
-        currentVersion: artifact.currentVersion,
-      }),
-    })
-    if (!response.ok) {
-      console.error('保存 artifact 失败:', await response.text())
-    }
+    await saveArtifactToDb(artifact)
   } catch (error) {
     console.error('保存 artifact 到数据库时出错:', error)
   }
@@ -156,7 +140,7 @@ export function useSendMessage({
         canvasStore.setArtifact(artifact.messageId, updatedArtifact)
 
         // 保存到数据库
-        saveArtifactToDb(updatedArtifact)
+        persistArtifactToDb(updatedArtifact)
       },
 
       onError: (error) => {

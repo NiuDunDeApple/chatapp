@@ -196,9 +196,14 @@ export function useCanvasArtifacts() {
    * 保存 artifact 到数据库（通过 API）
    */
   async function saveArtifactToDb(artifact: CanvasArtifact) {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
     await fetch('/api/artifacts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         id: artifact.id,
         messageId: artifact.messageId,

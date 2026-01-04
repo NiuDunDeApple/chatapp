@@ -14,10 +14,8 @@ export async function fetchWithAuth(
   options: RequestInit = {}
 ): Promise<Response> {
   // 构建请求头
-  const headers: HeadersInit = {
-    'Content-Type': 'application/json',
-    ...options.headers,
-  }
+  const headers = new Headers(options.headers || {})
+  headers.set('Content-Type', 'application/json')
 
   // 发送请求（Cookie 由浏览器自动携带）
   return fetch(url, {
