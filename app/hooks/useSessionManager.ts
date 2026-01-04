@@ -29,10 +29,13 @@ export interface Session {
 export function useSessionManager() {
   // ==================== 状态管理 ====================
   // 当前会话 ID,初始值为空,由后端 chat 接口创建时返回
-  const [sessionId, setSessionId] = useState<string>('')
+  const [sessionId, setSessionIdState] = useState<string>('')
 
   // 标记当前会话是否已有用户消息(用于判断是否需要更新会话名)
   const [hasUserMessage, setHasUserMessage] = useState(false)
+
+  // 标记当前会话是否为新创建的会话（用于防止加载历史记录）
+  const [isNewSession, setIsNewSession] = useState(false)
 
   // 会话列表
   const [sessions, setSessions] = useState<Session[]>([])
@@ -46,6 +49,8 @@ export function useSessionManager() {
    * 从后端 API 获取所有会话并更新状态
    */
   const fetchSessions = useCallback(async () => {
+    // 添加调用栈日志，便于定位调用来源
+    console.trace('[useSessionManager] fetchSessions 被调用')
     try {
       setIsLoading(true)
       const data = await get<{ sessions: Session[] }>('/api/chat/sessions')
@@ -77,7 +82,8 @@ export function useSessionManager() {
       const data = await post<{ id: string }>('/api/chat/sessions', { name: '' })
 
       if (data.id) {
-        setSessionId(data.id)       // 更新当前会话 ID
+        setSessionIdState(data.id)  // 更新当前会话 ID
+        setIsNewSession(true)       // 标记为新会话（防止加载历史）
         setHasUserMessage(false)    // 重置用户消息标记
         await fetchSessions()       // 刷新会话列表
       }
@@ -93,7 +99,8 @@ export function useSessionManager() {
    * @param id - 要切换到的会话 ID
    */
   const selectSession = useCallback((id: string) => {
-    setSessionId(id)
+    setSessionIdState(id)
+    setIsNewSession(false)  // 切换到历史会话，重置新会话标记
     setHasUserMessage(false)  // 切换会话时重置标记
   }, [])
 
@@ -141,7 +148,8 @@ export function useSessionManager() {
    * 等同于页面首次加载的初始状态，下次发送消息时会自动创建新会话
    */
   const resetCurrentSession = useCallback(() => {
-    setSessionId('')           // 清空会话 ID
+    setSessionIdState('')      // 清空会话 ID
+    setIsNewSession(false)     // 重置新会话标记
     setHasUserMessage(false)   // 重置用户消息标记
   }, [])
 
@@ -177,12 +185,23 @@ export function useSessionManager() {
     }
   }, [sessionId, hasUserMessage, fetchSessions])
 
+  /**
+   * 设置会话 ID（用于接收后端返回的新会话 ID）
+   * @param id - 新的会话 ID
+   * @param isNew - 是否为新创建的会话（默认 true，防止加载历史记录）
+   */
+  const setSessionId = useCallback((id: string, isNew = true) => {
+    setSessionIdState(id)
+    setIsNewSession(isNew)
+  }, [])
+
   return {
     // 状态
     sessionId,
     hasUserMessage,
     sessions,
     isLoading,
+    isNewSession,
 
     // 状态设置方法
     setSessionId,

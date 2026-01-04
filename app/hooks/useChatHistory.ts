@@ -12,6 +12,7 @@ import { fetchWithAuth } from '@/app/utils/api'
  * - 当会话 ID 变化时自动重新加载
  * - 直接使用 LangChain 原始消息格式，无需转换
  * - 判断会话是否包含用户消息
+ * - 新会话时不加载历史记录
  *
  * 使用场景:
  * - 切换到历史会话时加载之前的对话
@@ -20,11 +21,13 @@ import { fetchWithAuth } from '@/app/utils/api'
  * @param sessionId - 当前会话 ID
  * @param onLoadMessages - 加载完成后的回调,接收消息数组
  * @param onHasUserMessage - 设置是否有用户消息的回调
+ * @param isNewSession - 是否为新创建的会话（新会话不加载历史）
  */
 export function useChatHistory(
   sessionId: string,
   onLoadMessages: (messages: Message[]) => void,
-  onHasUserMessage: (hasUser: boolean) => void
+  onHasUserMessage: (hasUser: boolean) => void,
+  isNewSession?: boolean
 ) {
   // 历史记录加载状态
   const [isLoadingHistory, setIsLoadingHistory] = useState(false)
@@ -149,16 +152,31 @@ export function useChatHistory(
 
   // 当 sessionId 变化时自动加载历史记录
   useEffect(() => {
+    console.log('[useChatHistory] useEffect 触发', {
+      sessionId,
+      previousSessionId: previousSessionIdRef.current,
+      isSessionChanged: sessionId !== previousSessionIdRef.current,
+      isNewSession,
+    })
+
     // 只在 sessionId 真正改变时才加载历史（避免因为回调函数变化导致的重复加载）
     if (sessionId === previousSessionIdRef.current) {
+      console.log('[useChatHistory] sessionId 未变化，跳过加载')
       return
     }
 
     // 更新 ref
     previousSessionIdRef.current = sessionId
 
+    console.log('[useChatHistory] sessionId 已变化，开始处理', {
+      old: previousSessionIdRef.current,
+      new: sessionId,
+      isNewSession,
+    })
+
     // 如果 sessionId 为空，说明是新会话，不需要加载历史
     if (!sessionId) {
+      console.log('[useChatHistory] sessionId 为空，清空消息')
       // 清空 artifacts
       canvasStore.clear()
       onLoadMessages([])
@@ -166,8 +184,15 @@ export function useChatHistory(
       return
     }
 
+    // 如果是新创建的会话，不加载历史记录（保留当前消息，避免覆盖流式内容）
+    if (isNewSession) {
+      console.log('[useChatHistory] 新会话，跳过历史记录加载')
+      return
+    }
+
+    console.log('[useChatHistory] 开始加载历史记录', sessionId)
     loadHistory(sessionId)
-  }, [sessionId, loadHistory, onLoadMessages, onHasUserMessage])
+  }, [sessionId, loadHistory, onLoadMessages, onHasUserMessage, isNewSession])
 
   return { loadHistory, isLoadingHistory }
 }

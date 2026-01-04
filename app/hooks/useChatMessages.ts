@@ -188,6 +188,10 @@ export function useChatMessages() {
    * @param historyMessages - 历史消息数组
    */
   const loadMessages = useCallback((historyMessages: Message[]) => {
+    console.log('[useChatMessages] loadMessages 调用', {
+      messageCount: historyMessages.length,
+      messages: historyMessages,
+    })
     setMessages(historyMessages.length > 0 ? historyMessages : [])
   }, [])
 

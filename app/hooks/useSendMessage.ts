@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useEffect, useRef } from 'react'
 import type { Message, ToolCall } from '../components/MessageBubble'
 import { getCanvasParser } from '../canvas/CanvasArtifactParser'
 import { canvasStore } from './useCanvasArtifacts'
@@ -10,7 +10,7 @@ import { streamPost } from '@/app/utils/api'
  */
 interface UseSendMessageParams {
   sessionId: string                                    // 当前会话 ID
-  setSessionId: (id: string) => void                   // 设置会话 ID（用于接收后端创建的新会话）
+  setSessionId: (id: string, isNew?: boolean) => void  // 设置会话 ID（用于接收后端创建的新会话）
   setIsLoading: (loading: boolean) => void             // 设置加载状态
   addUserMessage: (content: string | Array<any>) => Message  // 添加用户消息（支持多模态）
   addAssistantMessage: () => Message                   // 添加 AI 消息
@@ -83,6 +83,12 @@ export function useSendMessage({
   updateToolResult,
   updateToolError
 }: UseSendMessageParams) {
+  const sessionIdRef = useRef(sessionId)
+
+  useEffect(() => {
+    sessionIdRef.current = sessionId
+  }, [sessionId])
+
   // 使用 useMemo 创建 Canvas 解析器实例并设置回调（只初始化一次）
   const canvasParser = useMemo(() => {
     const parser = getCanvasParser()
@@ -98,7 +104,7 @@ export function useSendMessage({
           status: 'creating',
           isStreaming: true,
           messageId: metadata.messageId,
-          sessionId: sessionId,
+          sessionId: sessionIdRef.current,
           currentVersion: 1,
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -142,7 +148,7 @@ export function useSendMessage({
           status: 'ready' as const,
           isStreaming: false,
           messageId: artifact.messageId,
-          sessionId: sessionId,
+          sessionId: sessionIdRef.current,
           currentVersion,
           createdAt: existing?.createdAt || new Date(),
           updatedAt: new Date(),
@@ -232,7 +238,7 @@ export function useSendMessage({
       // 4. 发送请求到 API
       const response = await streamPost('/api/chat', {
         message: messageContent, // 发送文本或多模态内容
-        thread_id: sessionId,
+        thread_id: sessionIdRef.current,
         tools: selectedTools,
         model: selectedModel
       })
@@ -271,8 +277,10 @@ export function useSendMessage({
               // 处理新会话 ID
               if (data.type === 'session' && data.thread_id) {
                 newSessionId = data.thread_id
-                // 注意：不在这里立即设置 sessionId，避免触发历史加载覆盖当前消息
-                // 将在流结束后设置
+                sessionIdRef.current = newSessionId
+                setSessionId(newSessionId, true)
+                // 收到新会话 ID 时立即刷新右侧会话列表
+                fetchSessions()
               }
               // 处理内容片段
               else if (data.type === 'chunk' && data.content) {
@@ -321,12 +329,9 @@ export function useSendMessage({
         }
       }
 
-      // 7. 流结束后，设置 sessionId 并刷新会话列表
+      // // 7. 流结束后，设置 sessionId（列表已在收到 session 消息时刷新）
       if (newSessionId) {
-        // 如果是新会话，先设置 sessionId（触发历史加载）
-        setSessionId(newSessionId)
-        // 然后刷新会话列表（后端已经创建了带名称的会话）
-        fetchSessions()
+        setSessionId(newSessionId, false)
       }
 
     } catch (error) {
@@ -354,4 +359,3 @@ export function useSendMessage({
 
   return { sendMessage }
 }
-
