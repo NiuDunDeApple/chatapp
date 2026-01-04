@@ -486,7 +486,7 @@ class CanvasStore {
    */
   restoreArtifactsFromMessage(messageId: string, content: string): void {
     // 匹配 <canvasArtifact id="xxx" title="xxx">...</canvasArtifact>
-    const artifactRegex = /<canvasArtifact[^>]*id=["']([^"']+)["'][^>]*title=["']([^"']+)["'][^>]*>([\s\S]*?)<\/canvasArtifact>/g;
+    const artifactRegex = /<canvasArtifact[^>]*id=["']([^"']+)["'][^>]*title=["']([^"']+)["'][^>]*>([\s\S]*?)<\/canvasArtifact>/gi;
     let match: RegExpExecArray | null;
     let hasChanges = false;
 
@@ -496,7 +496,7 @@ class CanvasStore {
       const innerContent = match[3];
 
       // 提取代码内容和语言
-      const codeMatch = /<canvasCode[^>]*language=["']?(\w+)["']?[^>]*>([\s\S]*?)<\/canvasCode>/.exec(innerContent);
+      const codeMatch = /<canvasCode[^>]*language=["']?(\w+)["']?[^>]*>([\s\S]*?)<\/canvasCode>/i.exec(innerContent);
       const language = codeMatch?.[1] as CanvasLanguage || 'jsx';
       const codeContent = codeMatch?.[2] || innerContent;
 
@@ -556,7 +556,7 @@ class CanvasStore {
           .join('');
       }
 
-      if (contentStr.includes('<canvasArtifact')) {
+      if (/<canvasartifact/i.test(contentStr)) {
         this.restoreArtifactsFromMessage(messageId, contentStr);
         hasChanges = true;
       }

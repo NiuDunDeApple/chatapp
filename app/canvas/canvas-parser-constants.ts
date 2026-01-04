@@ -42,7 +42,7 @@ export const REVERSE_ESCAPE_MAP: Record<string, string> = {
 };
 
 /** 正则表达式 */
-export const ATTR_REGEX = /(\w+)="([^"]*)"/g;
+export const ATTR_REGEX = /(\w+)=["']([^"']*)["']/g;
 
 /**
  * 解析标签属性字符串

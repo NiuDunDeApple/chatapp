@@ -86,13 +86,50 @@ export class CanvasArtifactParser {
   }
 
   /**
+   * 查找标签起始位置（不区分大小写）
+   */
+  private findTagIndex(content: string, startPos: number, tag: string): number {
+    const safeStartPos = Math.max(0, startPos);
+    const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(escapedTag, 'i');
+    const match = regex.exec(content.slice(safeStartPos));
+    return match ? safeStartPos + match.index : -1;
+  }
+
+  /**
+   * 查找可能的部分标签起点（处理跨 chunk 的标签）
+   */
+  private getPartialTagStart(content: string, startPos: number, tag: string): number {
+    const safeStartPos = Math.max(0, startPos);
+    const lowerContent = content.toLowerCase();
+    const lowerTag = tag.toLowerCase();
+    const maxLen = Math.min(lowerTag.length - 1, lowerContent.length - safeStartPos);
+
+    for (let len = maxLen; len > 0; len--) {
+      const start = lowerContent.length - len;
+      if (start < safeStartPos) continue;
+      if (lowerContent.slice(start) === lowerTag.slice(0, len)) {
+        return start;
+      }
+    }
+
+    return -1;
+  }
+
+  /**
    * 解析 canvasArtifact 开始标签
    */
   private parseArtifactStart(
     content: string,
     startPos: number
-  ): { success: boolean; endPos: number; attributes?: Record<string, string> } {
-    const tagStart = content.indexOf(ARTIFACT_TAG_OPEN, startPos);
+  ): {
+    success: boolean;
+    endPos: number;
+    attributes?: Record<string, string>;
+    tagStart?: number;
+    incomplete?: boolean;
+  } {
+    const tagStart = this.findTagIndex(content, startPos, ARTIFACT_TAG_OPEN);
     if (tagStart === -1) {
       return { success: false, endPos: startPos };
     }
@@ -100,7 +137,7 @@ export class CanvasArtifactParser {
     const tagEnd = this.findTagEnd(content, tagStart + ARTIFACT_TAG_OPEN.length);
     if (tagEnd === -1) {
       // 标签不完整，等待更多数据
-      return { success: false, endPos: tagStart };
+      return { success: false, endPos: tagStart, tagStart, incomplete: true };
     }
 
     // 提取属性部分
@@ -136,15 +173,21 @@ export class CanvasArtifactParser {
   private parseCodeStart(
     content: string,
     startPos: number
-  ): { success: boolean; endPos: number; language: CanvasLanguage } {
-    const tagStart = content.indexOf(CODE_TAG_OPEN, startPos);
+  ): {
+    success: boolean;
+    endPos: number;
+    language: CanvasLanguage;
+    tagStart?: number;
+    incomplete?: boolean;
+  } {
+    const tagStart = this.findTagIndex(content, startPos, CODE_TAG_OPEN);
     if (tagStart === -1) {
       return { success: false, endPos: startPos, language: 'jsx' };
     }
 
     const tagEnd = this.findTagEnd(content, tagStart + CODE_TAG_OPEN.length);
     if (tagEnd === -1) {
-      return { success: false, endPos: tagStart, language: 'jsx' };
+      return { success: false, endPos: tagStart, language: 'jsx', tagStart, incomplete: true };
     }
 
     // 提取 language 属性
@@ -176,12 +219,18 @@ export class CanvasArtifactParser {
       if (!state.insideArtifact) {
         const result = this.parseArtifactStart(content, pos);
         if (!result.success) {
-          // 没找到或标签不完整，更新位置
-          pos = result.endPos > pos ? result.endPos : content.length;
-          if (result.endPos === pos && result.endPos < content.length) {
-            // 可能是正在流式传输标签开头
-            pos = content.length;
+          if (result.incomplete) {
+            pos = result.tagStart ?? pos;
+            break;
           }
+
+          if (result.endPos > pos) {
+            pos = result.endPos;
+            continue;
+          }
+
+          const partialStart = this.getPartialTagStart(content, 0, ARTIFACT_TAG_OPEN);
+          pos = partialStart !== -1 ? partialStart : content.length;
           break;
         }
 
@@ -204,6 +253,10 @@ export class CanvasArtifactParser {
       if (state.insideArtifact && !state.insideCode && !state.insideConfig) {
         // 优先检查 canvasCode
         const codeResult = this.parseCodeStart(content, pos);
+        if (codeResult.incomplete) {
+          pos = codeResult.tagStart ?? pos;
+          break;
+        }
         if (codeResult.success) {
           state.currentCode = {
             language: codeResult.language || 'jsx',
@@ -216,8 +269,8 @@ export class CanvasArtifactParser {
         }
 
         // 检查 canvasConfig（可选）
-        const configStart = content.indexOf(CONFIG_TAG_OPEN, pos);
-        if (configStart !== -1 && configStart < content.indexOf(ARTIFACT_TAG_CLOSE, pos)) {
+        const configStart = this.findTagIndex(content, pos, CONFIG_TAG_OPEN);
+        if (configStart !== -1 && configStart < this.findTagIndex(content, pos, ARTIFACT_TAG_CLOSE)) {
           state.currentConfig = { content: '' };
           state.insideConfig = true;
           pos = configStart + CONFIG_TAG_OPEN.length;
@@ -225,7 +278,7 @@ export class CanvasArtifactParser {
         }
 
         // 检查 artifact 结束标签
-        const artifactEnd = content.indexOf(ARTIFACT_TAG_CLOSE, pos);
+        const artifactEnd = this.findTagIndex(content, pos, ARTIFACT_TAG_CLOSE);
         if (artifactEnd !== -1) {
           // Artifact 结束，但没有 code
           this.completeArtifact(messageId, state);
@@ -233,20 +286,35 @@ export class CanvasArtifactParser {
           continue;
         }
 
-        // 没有找到任何预期的标签
-        pos = content.length;
+        // 没有找到任何预期的标签，检查是否有部分标签
+        const partialStarts = [
+          this.getPartialTagStart(content, 0, CODE_TAG_OPEN),
+          this.getPartialTagStart(content, 0, CONFIG_TAG_OPEN),
+          this.getPartialTagStart(content, 0, ARTIFACT_TAG_CLOSE),
+        ].filter((value) => value !== -1) as number[];
+
+        if (partialStarts.length > 0) {
+          pos = Math.min(...partialStarts);
+        } else {
+          pos = content.length;
+        }
         break;
       }
 
       // 状态 3: 在 code 内，累积代码内容
       if (state.insideCode) {
-        const codeEnd = content.indexOf(CODE_TAG_CLOSE, pos);
+        const codeEnd = this.findTagIndex(content, pos, CODE_TAG_CLOSE);
         if (codeEnd === -1) {
           // 还没找到结束标签，累积内容
           if (state.currentCode && state.currentArtifact) {
+            const partialCloseStart = this.getPartialTagStart(
+              content,
+              state.currentCode.startPosition,
+              CODE_TAG_CLOSE
+            );
             const currentContent = content.slice(
               state.currentCode.startPosition,
-              content.length
+              partialCloseStart !== -1 ? partialCloseStart : content.length
             );
             state.currentCode.content = currentContent;
 
@@ -258,7 +326,12 @@ export class CanvasArtifactParser {
               content: unescapeXML(currentContent),
             });
           }
-          pos = content.length;
+          const partialCloseStart = this.getPartialTagStart(
+            content,
+            state.currentCode?.startPosition ?? 0,
+            CODE_TAG_CLOSE
+          );
+          pos = partialCloseStart !== -1 ? partialCloseStart : content.length;
           break;
         }
 
@@ -281,7 +354,7 @@ export class CanvasArtifactParser {
 
         // 跳过空白字符，检查后面是否有 artifact 结束标签
         const nextPos = pos + content.slice(pos).search(/\S/);
-        const artifactEnd = content.indexOf(ARTIFACT_TAG_CLOSE, nextPos);
+        const artifactEnd = this.findTagIndex(content, nextPos, ARTIFACT_TAG_CLOSE);
         if (artifactEnd !== -1) {
           this.completeArtifact(messageId, state);
           pos = artifactEnd + ARTIFACT_TAG_CLOSE.length;
@@ -291,12 +364,13 @@ export class CanvasArtifactParser {
 
       // 状态 4: 在 config 内，累积配置内容
       if (state.insideConfig) {
-        const configEnd = content.indexOf(CONFIG_TAG_CLOSE, pos);
+        const configEnd = this.findTagIndex(content, pos, CONFIG_TAG_CLOSE);
         if (configEnd === -1) {
           if (state.currentConfig) {
             state.currentConfig.content = content.slice(pos, content.length);
           }
-          pos = content.length;
+          const partialCloseStart = this.getPartialTagStart(content, 0, CONFIG_TAG_CLOSE);
+          pos = partialCloseStart !== -1 ? partialCloseStart : content.length;
           break;
         }
 
@@ -308,7 +382,7 @@ export class CanvasArtifactParser {
         pos = configEnd + CONFIG_TAG_CLOSE.length;
 
         // 检查 artifact 结束标签
-        const artifactEnd = content.indexOf(ARTIFACT_TAG_CLOSE, pos);
+        const artifactEnd = this.findTagIndex(content, pos, ARTIFACT_TAG_CLOSE);
         if (artifactEnd !== -1 && artifactEnd === pos) {
           this.completeArtifact(messageId, state);
           pos = artifactEnd + ARTIFACT_TAG_CLOSE.length;
