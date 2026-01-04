@@ -35,7 +35,7 @@ export const POST = withAuth(async (request: NextRequest, auth) => {
         try {
           // 使用 service 层的流式响应生成器
           for await (const data of chatService.streamChatResponse(
-            { message, thread_id, tools, model },
+            { message, thread_id, tools, model, userId: auth.user.id, authenticatedClient: auth.client },
             threadId,
             isNewSession
           )) {
@@ -83,7 +83,7 @@ export const POST = withAuth(async (request: NextRequest, auth) => {
  * GET /api/chat
  * 获取聊天历史或 API 信息
  */
-export const GET = withAuth(async (request: NextRequest, _auth) => {
+export const GET = withAuth(async (request: NextRequest, auth) => {
   // 判断是否为历史记录请求
   const { searchParams } = new URL(request.url);
   const thread_id = searchParams.get('thread_id');
@@ -91,7 +91,11 @@ export const GET = withAuth(async (request: NextRequest, _auth) => {
   if (thread_id) {
     try {
       // 使用 service 层获取历史记录
-      const result = await chatService.getChatHistory({ thread_id });
+      const result = await chatService.getChatHistory({
+        thread_id,
+        userId: auth.user.id,
+        authenticatedClient: auth.client
+      });
       return NextResponse.json(result);
     } catch (e) {
       return NextResponse.json(

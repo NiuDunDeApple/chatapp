@@ -12,10 +12,12 @@ import { createModel } from './utils/models';
 import { createLangChainTools } from './utils/tools';
 import { getCanvasSystemPrompt, generateArtifactId } from '../canvas/canvas-prompt';
 import { supabase } from '../database/supabase';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
-// 全局缓存：存储编译后的 workflow
+// 全局缓存：存储 workflow 与匿名编译后的 app
 // 使用 any 避免 CompiledStateGraph 复杂类型推断问题
 const workflowCache = new Map<string, any>();
+const appCache = new Map<string, any>();
 
 /**
  * 创建聊天机器人 workflow
@@ -100,7 +102,11 @@ async function createWorkflow(modelId?: string, toolIds?: string[]) {
 // 异步初始化检查点保存器
 let checkpointer: SupabaseSaver;
 
-export const getCheckpointer = () => {
+const getCheckpointer = (client?: SupabaseClient, userId?: string) => {
+  if (client) {
+    return new SupabaseSaver(client, undefined, userId);
+  }
+
   if (!checkpointer) {
     // 创建 Supabase 检查点保存器
     console.log('初始化 SupabaseSaver');
@@ -121,36 +127,51 @@ export const getCheckpointer = () => {
  * @param toolIds 工具 ID 列表（可选）
  * @returns 编译后的 LangGraph 应用
  */
-export const getApp = async (modelId?: string, toolIds?: string[]) => {
-  // 初始化 checkpointer
-  if (!checkpointer) {
-    getCheckpointer();
-  }
+export const getApp = async (
+  modelId?: string,
+  toolIds?: string[],
+  client?: SupabaseClient,
+  userId?: string
+) => {
+  const checkpointerInstance = getCheckpointer(client, userId);
 
   // 生成缓存 key
   const cacheKey = `${modelId || 'default'}-${(toolIds || []).sort().join(',')}`;
 
   // 检查缓存
-  if (workflowCache.has(cacheKey)) {
+  let workflow = workflowCache.get(cacheKey);
+  if (workflow) {
     console.log('使用缓存的 workflow:', cacheKey);
-    return workflowCache.get(cacheKey)!;
   }
 
-  // 创建新的 workflow
-  console.log('创建新的 workflow:', cacheKey);
-  const workflow = await createWorkflow(modelId, toolIds);
-  const app = workflow.compile({ checkpointer });
+  if (!workflow) {
+    // 创建新的 workflow
+    console.log('创建新的 workflow:', cacheKey);
+    workflow = await createWorkflow(modelId, toolIds);
 
-  // FIFO 缓存清理：如果缓存超过 10 个，删除最早添加的 workflow
-  if (workflowCache.size > 10) {
-    const firstKey = workflowCache.keys().next().value; // Map 按插入顺序迭代
-    if (firstKey) {
-      workflowCache.delete(firstKey);
-      console.log('[缓存清理] 删除最旧的 workflow:', firstKey);
+    // FIFO 缓存清理：如果缓存超过 10 个，删除最早添加的 workflow
+    if (workflowCache.size > 10) {
+      const firstKey = workflowCache.keys().next().value; // Map 按插入顺序迭代
+      if (firstKey) {
+        workflowCache.delete(firstKey);
+        appCache.delete(firstKey);
+        console.log('[缓存清理] 删除最旧的 workflow:', firstKey);
+      }
     }
+
+    workflowCache.set(cacheKey, workflow);
   }
 
-  workflowCache.set(cacheKey, app);
+  if (!client && appCache.has(cacheKey)) {
+    console.log('使用缓存的 app:', cacheKey);
+    return appCache.get(cacheKey)!;
+  }
+
+  const app = workflow.compile({ checkpointer: checkpointerInstance });
+
+  if (!client) {
+    appCache.set(cacheKey, app);
+  }
 
   return app;
 };

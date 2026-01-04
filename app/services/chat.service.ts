@@ -118,7 +118,7 @@ export class ChatService {
     }
 
     // 获取应用实例，传入模型和工具配置
-    const app = await getApp(input.model, input.tools);
+    const app = await getApp(input.model, input.tools, input.authenticatedClient, input.userId);
 
     let completeMessage = null;
 
@@ -190,10 +190,10 @@ export class ChatService {
    * 获取聊天历史
    */
   async getChatHistory(query: ChatHistoryQuery): Promise<ChatHistoryResult> {
-    const { thread_id } = query;
+    const { thread_id, authenticatedClient, userId } = query;
 
     // 获取应用实例
-    const app = await getApp();
+    const app = await getApp(undefined, undefined, authenticatedClient, userId);
 
     // 通过 graph.getState 获取历史
     const state = await app.getState({
