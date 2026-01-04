@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useState } from 'react'
+import { useEffect, useCallback, useState, useRef } from 'react'
 import { mapStoredMessagesToChatMessages, HumanMessage, AIMessage } from '@langchain/core/messages'
 import type { Message } from '../components/MessageBubble'
 import { canvasStore } from './useCanvasArtifacts'
@@ -28,6 +28,9 @@ export function useChatHistory(
 ) {
   // 历史记录加载状态
   const [isLoadingHistory, setIsLoadingHistory] = useState(false)
+
+  // 保存上一次的 sessionId，用于判断是否真的切换了会话
+  const previousSessionIdRef = useRef<string | null>(null)
 
   /**
    * 加载历史消息
@@ -146,6 +149,14 @@ export function useChatHistory(
 
   // 当 sessionId 变化时自动加载历史记录
   useEffect(() => {
+    // 只在 sessionId 真正改变时才加载历史（避免因为回调函数变化导致的重复加载）
+    if (sessionId === previousSessionIdRef.current) {
+      return
+    }
+
+    // 更新 ref
+    previousSessionIdRef.current = sessionId
+
     // 如果 sessionId 为空，说明是新会话，不需要加载历史
     if (!sessionId) {
       // 清空 artifacts
