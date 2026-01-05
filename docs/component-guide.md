@@ -1,9 +1,11 @@
 # 组件开发指南
 
+> 作者：程哥
+> 时间：2026 年 1 月 5 日
+
 [![Hits](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-component-guide.svg?view=today-total&label=%E9%98%85%E8%AF%BB)](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-component-guide)
 
 > 版本: 1.0.0
-> 更新时间: 2025-11-22
 
 ---
 
@@ -147,28 +149,33 @@ export function ComplexComponent({
 
 **文件**: `app/components/ChatHeader.tsx`
 
-**职责**: 显示应用头部,包括标题、状态和技术标签
+**职责**: 显示应用头部,包括用户信息与登出入口
 
 **特点**:
-- 纯展示组件
-- 无内部状态
-- 静态内容
+- 依赖 `useAuth` 获取用户信息
+- 支持登出操作
+- 根据登录状态显示用户信息
 
 **代码结构**:
 ```typescript
 export function ChatHeader() {
+  const { user, signOut } = useAuth()
+
+  const handleSignOut = async () => {
+    await signOut()
+  }
+
   return (
     <header className="...">
-      {/* 左侧: Logo + 标题 */}
-      {/* 右侧: 技术标签 */}
+      {/* 右侧: 用户信息 + 功能按钮 + 登出 */}
     </header>
   )
 }
 ```
 
 **自定义指南**:
-- 修改标题: 更改 `h1` 标签内容
-- 更改技术标签: 修改右侧 `div` 内容
+- 修改用户展示: 调整 `user.name` 的显示
+- 修改功能按钮: 增删右侧图标按钮
 - 调整样式: 修改 Tailwind 类名
 
 ---
@@ -189,18 +196,41 @@ interface MessageBubbleProps {
 
 **核心逻辑**:
 ```typescript
-// 1. 根据角色切换布局
-const layout = message.role === 'user'
-  ? 'flex-row-reverse'  // 用户消息靠右
-  : 'flex-row'          // AI 消息靠左
+// 1. 根据 LangChain 消息类型判断角色
+const messageType = message.getType?.() || (message as any)._getType?.()
+const isUser = messageType === 'human'
 
-// 2. 根据角色切换配色
-const bgColor = message.role === 'user'
-  ? 'from-blue-500 to-cyan-500'
-  : 'from-purple-500 to-pink-500'
+// 2. 解析多模态内容（文本 + 图片）
+let messageContent = ''
+const imageUrls: string[] = []
+if (typeof message.content === 'string') {
+  messageContent = message.content
+} else if (Array.isArray(message.content)) {
+  message.content.forEach((block) => {
+    if (typeof block === 'string') {
+      messageContent += block
+    } else if (block && typeof block === 'object') {
+      if ('text' in block && block.text) {
+        messageContent += block.text
+      }
+      if ('image_url' in block && block.image_url) {
+        const imageUrl = block.image_url as any
+        const url = typeof imageUrl === 'string' ? imageUrl : imageUrl?.url
+        if (url) imageUrls.push(url)
+      }
+    }
+  })
+}
 
-// 3. 显示流式打字光标
-{message.isStreaming && <span className="typing-cursor" />}
+// 3. 渲染工具调用
+{!isUser && (message.tool_calls || message.toolCallResults) && (
+  <ToolCallDisplay toolCalls={message.toolCallResults || message.tool_calls || []} />
+)}
+
+// 4. 流式提示
+{message.isStreaming && messageContent && (
+  <div className="text-blue-200 text-sm animate-pulse">AI 正在思考...</div>
+)}
 ```
 
 **扩展示例**:
@@ -228,13 +258,17 @@ export function MessageBubble({ message, index }: MessageBubbleProps) {
 
 **文件**: `app/components/ChatInput.tsx`
 
-**职责**: 消息输入框,支持自动高度调整
+**职责**: 消息输入框,支持自动高度调整、工具/模型选择与图片上传
 
 **Props**:
 ```typescript
 interface ChatInputProps {
-  onSend: (message: string) => void  // 发送回调
-  disabled?: boolean                  // 禁用状态
+  onSend: (message: string, selectedTools?: string[], selectedModel?: string, images?: File[]) => void
+  disabled?: boolean
+  availableTools?: Tool[]
+  availableModels?: Model[]
+  currentModel?: string
+  onModelChange?: (modelId: string) => void
 }
 ```
 
@@ -264,29 +298,14 @@ const handleKeyPress = (e: React.KeyboardEvent) => {
 
 **自定义示例**:
 
-添加文件上传功能:
+统一发送参数:
 ```typescript
-export function ChatInput({ onSend, disabled }: ChatInputProps) {
-  const [file, setFile] = useState<File | null>(null)
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFile(e.target.files?.[0] || null)
-  }
-
-  return (
-    <div className="chat-input">
-      {/* 现有 textarea */}
-
-      {/* 新增文件上传 */}
-      <input
-        type="file"
-        onChange={handleFileChange}
-        disabled={disabled}
-      />
-      {file && <div className="file-preview">{file.name}</div>}
-
-      {/* 发送按钮 */}
-    </div>
+const handleSend = () => {
+  onSend(
+    input,
+    selectedTools.length > 0 ? selectedTools : undefined,
+    currentModel || undefined,
+    uploadedImages.length > 0 ? uploadedImages : undefined
   )
 }
 ```
@@ -297,13 +316,15 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
 
 **文件**: `app/components/MessageList.tsx`
 
-**职责**: 消息列表容器,自动滚动到底部
+**职责**: 消息列表容器,自动滚动与空状态提示
 
 **Props**:
 ```typescript
 interface MessageListProps {
   messages: Message[]  // 消息数组
   isLoading: boolean   // 加载状态
+  isLoadingHistory?: boolean
+  onSuggestionClick?: (text: string) => void
 }
 ```
 
@@ -563,9 +584,3 @@ if (loading) return <LoadingIndicator />
 if (error) return <ErrorMessage error={error} />
 return <DataDisplay data={data} />
 ```
-
----
-
-**文档版本**: 1.0.0
-**最后更新**: 2025-11-22
-**维护者**: Claude Code Assistant

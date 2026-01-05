@@ -1,8 +1,10 @@
 # LangGraph Chat App - 架构与技术文档
 
+> 作者：程哥
+> 时间：2026 年 1 月 5 日
+
 [![Hits](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-architecture.svg?view=today-total&label=%E9%98%85%E8%AF%BB)](https://hits.sh/github.com/loock-ai/langgraphjs-chat-app/doc-architecture)
 
-> 生成时间: 2026-01-02
 > 项目名称: langgraphjs-chat-app
 > 版本: 3.0.0
 
@@ -684,13 +686,13 @@ pnpm dev
 | 方法 | 路径 | 请求体 | 响应 | 说明 |
 |------|------|--------|------|------|
 | POST | `/api/chat` | `{message, thread_id?, tools?, model?}` | 流式 JSON | 发送消息 |
-| GET | `/api/chat?thread_id=xxx` | - | `{history: [...]}` | 获取历史 |
-| GET | `/api/chat/sessions` | - | `[{id, name, created_at}]` | 会话列表 |
-| POST | `/api/chat/sessions` | `{id, name}` | `{id, name}` | 创建会话 |
+| GET | `/api/chat?thread_id=xxx` | - | `{thread_id, history: [...]}` | 获取历史 |
+| GET | `/api/chat/sessions` | - | `{sessions: [{id, name, created_at}]}` | 会话列表 |
+| POST | `/api/chat/sessions` | `{name}` | `{id}` | 创建会话 |
 | PATCH | `/api/chat/sessions` | `{id, name}` | `{success: true}` | 更新名称 |
 | DELETE | `/api/chat/sessions` | `{id}` | `{success: true}` | 删除会话 |
-| POST | `/api/auth/signin` | `{email, password}` | `{user, session}` | 登录 |
-| POST | `/api/auth/signup` | `{email, password, name}` | `{user, session?}` | 注册 |
+| POST | `/api/auth/signin` | `{email, password}` | `{message, user}` | 登录 |
+| POST | `/api/auth/signup` | `{email, password, name}` | `{message, user, requiresConfirmation}` | 注册 |
 | POST | `/api/auth/signout` | - | `{message}` | 登出 |
 | GET | `/api/auth/session` | - | `{user}` | 获取会话 |
 
@@ -879,9 +881,3 @@ interface Session {
 | 单元测试 | 待添加 |
 | 性能基准 | 待添加 |
 | 监控告警 | 待添加 |
-
----
-
-**文档版本**: 3.0.0
-**最后更新**: 2026-01-02
-**维护者**: Claude Code Assistant
