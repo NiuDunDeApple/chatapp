@@ -7,6 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "start:3001": "PORT=3001 next start",
     "start:bg": "nohup PORT=3001 pnpm start > nohup.out 2>&1 &",
     "stop": "pkill -f 'next start'",
@@ -48,11 +51,13 @@
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.6",
     "@types/react-dom": "^19.2.3",
+    "@vitest/coverage-v8": "^4.0.16",
     "baseline-browser-mapping": "^2.9.11",
     "eslint": "^9.39.1",
     "eslint-config-next": "16.1.1",
     "esno": "^4.8.0",
     "tailwindcss": "^4.1.17",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.16"
   }
 }
