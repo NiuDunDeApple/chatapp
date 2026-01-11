@@ -14,7 +14,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const origin = request.headers.get('origin') || '';
+    const forwardedProto = request.headers.get('x-forwarded-proto');
+    const forwardedHost = request.headers.get('x-forwarded-host');
+    const headerOrigin = request.headers.get('origin');
+
+    const origin = forwardedProto && forwardedHost
+      ? `${forwardedProto}://${forwardedHost}`
+      : headerOrigin || new URL(request.url).origin;
+
     const redirectTo = `${origin}/api/auth/callback`;
 
     const { data, error } = await authService.signInWithOAuth(provider, redirectTo);
