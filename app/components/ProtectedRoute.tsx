@@ -46,12 +46,9 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
  */
 function AuthFormWrapper() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const { setUser } = useAuth();
+  const { setUser, signInWithOAuth } = useAuth();
 
   const handleSuccess = async (sessionData?: { user: any }) => {
-    // 登录成功后，直接设置用户信息
-    // Cookie 由后端自动设置，无需手动管理
-    // 注册时如果需要邮箱验证，不会调用这个函数
     if (sessionData?.user) {
       setUser({
         id: sessionData.user.id,
@@ -61,5 +58,12 @@ function AuthFormWrapper() {
     }
   };
 
-  return <AuthForm mode={mode} onModeChange={setMode} onSuccess={handleSuccess} />;
+  return (
+    <AuthForm
+      mode={mode}
+      onModeChange={setMode}
+      onSuccess={handleSuccess}
+      onOAuthLogin={signInWithOAuth}
+    />
+  );
 }

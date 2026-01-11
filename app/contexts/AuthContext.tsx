@@ -14,12 +14,15 @@ interface User {
   name: string;
 }
 
+type OAuthProvider = 'github' | 'google';
+
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, name: string) => Promise<void>;
+  signInWithOAuth: (provider: OAuthProvider) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
   setUser: (user: User | null) => void;
@@ -126,12 +129,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // OAuth 登录（重定向模式）
+  const signInWithOAuth = async (provider: OAuthProvider) => {
+    const response = await fetch('/api/auth/oauth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider }),
+    });
+
+    if (!response.ok) {
+      const data = await response.json();
+      throw new Error(data.error || 'OAuth 登录失败');
+    }
+
+    const { url } = await response.json();
+    if (url) {
+      window.location.href = url;
+    }
+  };
+
   const value: AuthContextType = {
     user,
     isLoading,
     isAuthenticated: !!user,
     signIn,
     signUp,
+    signInWithOAuth,
     signOut,
     refreshUser,
     setUser,

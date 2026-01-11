@@ -45,3 +45,15 @@ export async function signOutWithToken(token: string) {
 export async function exchangeCodeForSession(code: string) {
   return supabase.auth.exchangeCodeForSession(code);
 }
+
+// OAuth 登录（GitHub, Google 等）
+export type OAuthProvider = 'github' | 'google';
+
+export async function signInWithOAuth(provider: OAuthProvider, redirectTo: string) {
+  return supabase.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo,
+    },
+  });
+}

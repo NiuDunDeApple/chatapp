@@ -4,6 +4,8 @@ import {
   signUpWithEmail,
   signOutWithToken,
   exchangeCodeForSession,
+  signInWithOAuth,
+  type OAuthProvider,
 } from '@/app/database';
 
 export class AuthService {
@@ -31,6 +33,12 @@ export class AuthService {
   async exchangeCodeForSession(code: string) {
     return exchangeCodeForSession(code);
   }
+
+  // OAuth 登录（重定向模式）
+  async signInWithOAuth(provider: OAuthProvider, redirectTo: string) {
+    return signInWithOAuth(provider, redirectTo);
+  }
 }
 
 export const authService = new AuthService();
+export type { OAuthProvider };
