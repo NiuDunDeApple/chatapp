@@ -39,15 +39,8 @@ yarn-error.log*
 
 # Google Cloud credentials
 /config
-*.json
-!package.json
-!package-lock.json
-!tsconfig.json
-!next.config.json
-!vercel.json
 
-# vercel
-.vercel
+
 
 # typescript
 *.tsbuildinfo
