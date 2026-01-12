@@ -81,9 +81,9 @@ export function MarkdownRenderer({
               />
             );
           },
-          // 代码块强制不超出容器宽度
           code({ node, inline, className, children, ...props }: any) {
-            if (!inline) {
+            const isCodeBlock = className && inline !== true;
+            if (isCodeBlock) {
               return (
                 <div className='rounded-md overflow-hidden'>
                   <code
@@ -101,8 +101,7 @@ export function MarkdownRenderer({
             }
             return (
               <code
-                className={`${className} break-all`}
-                style={{ wordBreak: 'break-all' }}
+                className={`${className || ''} inline bg-zinc-700/50 text-zinc-200 px-1.5 py-0.5 rounded text-sm`}
                 {...props}
               >
                 {children}
