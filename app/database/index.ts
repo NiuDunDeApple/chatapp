@@ -46,4 +46,6 @@ export {
   signUpWithEmail,
   signOutWithToken,
   exchangeCodeForSession,
+  signInWithOAuth,
+  type OAuthProvider,
 } from './auth';

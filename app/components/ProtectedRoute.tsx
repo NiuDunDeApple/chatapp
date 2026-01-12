@@ -1,23 +1,24 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '../contexts/AuthContext';
-import { AuthForm } from './AuthForm';
 import { Loader2 } from 'lucide-react';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
 }
 
-/**
- * 路由保护组件
- * 如果用户未登录，显示登录/注册表单
- * 如果用户已登录，显示受保护的内容
- */
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { isAuthenticated, isLoading } = useAuth();
+  const router = useRouter();
 
-  // 加载中
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      router.replace('/login');
+    }
+  }, [isAuthenticated, isLoading, router]);
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center relative overflow-hidden">
@@ -31,35 +32,9 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     );
   }
 
-  // 未登录，显示登录/注册表单
   if (!isAuthenticated) {
-    return <AuthFormWrapper />;
+    return null;
   }
 
-  // 已登录，显示受保护的内容
   return <>{children}</>;
-}
-
-/**
- * 登录/注册表单包装器
- * 管理登录/注册模式切换
- */
-function AuthFormWrapper() {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const { setUser } = useAuth();
-
-  const handleSuccess = async (sessionData?: { user: any }) => {
-    // 登录成功后，直接设置用户信息
-    // Cookie 由后端自动设置，无需手动管理
-    // 注册时如果需要邮箱验证，不会调用这个函数
-    if (sessionData?.user) {
-      setUser({
-        id: sessionData.user.id,
-        email: sessionData.user.email,
-        name: sessionData.user.name || sessionData.user.email,
-      });
-    }
-  };
-
-  return <AuthForm mode={mode} onModeChange={setMode} onSuccess={handleSuccess} />;
 }
