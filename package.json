@@ -30,6 +30,7 @@
     "@modelcontextprotocol/server-filesystem": "^2025.8.21",
     "@modelcontextprotocol/server-sequential-thinking": "^2025.7.1",
     "@skroyc/langgraph-supabase-checkpointer": "^2.2.0",
+    "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.89.0",
     "@types/uuid": "^11.0.0",
     "dotenv": "^17.2.3",

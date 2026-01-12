@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authService } from '@/app/services';
 
 /**
- * 邮箱验证回调 API
+ * OAuth 回调 API
  *
- * 当用户点击邮件中的验证链接时，Supabase 会重定向到这个路由
- * 路由参数包含验证码，我们需要用它交换 session
+ * 处理 GitHub/Google OAuth 登录回调
  *
  * GET /api/auth/callback?code=...
  */
@@ -36,7 +35,7 @@ export async function GET(request: NextRequest) {
 
   // 处理错误情况
   if (error) {
-    console.error('邮箱验证错误:', error, errorDescription);
+    console.error('OAuth 回调错误:', error, errorDescription);
     return NextResponse.redirect(
       new URL(`/?authError=${encodeURIComponent(errorDescription || error)}`, origin)
     );
@@ -64,7 +63,7 @@ export async function GET(request: NextRequest) {
 
       return response;
     } catch (err) {
-      console.error('验证回调错误:', err instanceof Error ? err.message : String(err));
+      console.error('OAuth 回调错误:', err instanceof Error ? err.message : String(err));
       return NextResponse.redirect(
         new URL(`/?authError=${encodeURIComponent('验证过程中发生错误')}`, origin)
       );

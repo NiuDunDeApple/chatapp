@@ -34,10 +34,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 初始化时从 cookie 验证会话
+  // 初始化时从 cookie 验证会话，并处理 OAuth implicit flow 回调
   useEffect(() => {
     const initAuth = async () => {
       try {
+        // 检查 URL hash 中是否有 OAuth implicit flow 的 token
+        const hashParams = new URLSearchParams(window.location.hash.substring(1));
+        const accessToken = hashParams.get('access_token');
+        const error = hashParams.get('error');
+        const errorDescription = hashParams.get('error_description');
+
+        // 处理 OAuth 错误
+        if (error) {
+          console.error('OAuth 错误:', error, errorDescription);
+          // 清除 URL 中的错误参数
+          window.history.replaceState({}, '', window.location.pathname);
+          setIsLoading(false);
+          return;
+        }
+
+        // 处理 OAuth implicit flow 回调
+        if (accessToken) {
+          // 设置 access_token 到 cookie
+          document.cookie = `sb-access-token=${accessToken}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=lax`;
+
+          // 清除 URL 中的 hash 参数
+          window.history.replaceState({}, '', window.location.pathname);
+
+          // 获取用户信息
+          const response = await fetch('/api/auth/session');
+          if (response.ok) {
+            const data = await response.json();
+            setUser(data.user);
+          }
+          setIsLoading(false);
+          return;
+        }
+
         // Cookie 由浏览器自动携带，直接调用 API 验证
         const response = await fetch('/api/auth/session');
 
@@ -131,20 +164,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // OAuth 登录（重定向模式）
   const signInWithOAuth = async (provider: OAuthProvider) => {
-    const response = await fetch('/api/auth/oauth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider }),
+    // 动态导入 Supabase 客户端以避免 SSR 问题
+    const { createClient } = await import('@supabase/supabase-js');
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY!;
+
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        flowType: 'implicit', // 使用 implicit flow，避免 PKCE 在服务端验证问题
+      },
     });
 
-    if (!response.ok) {
-      const data = await response.json();
-      throw new Error(data.error || 'OAuth 登录失败');
+    // 获取当前 origin 来构建回调 URL
+    const origin = window.location.origin;
+    const redirectTo = `${origin}/api/auth/callback`;
+
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo,
+        skipBrowserRedirect: true,
+      },
+    });
+
+    if (error) {
+      throw new Error(error.message || 'OAuth 登录失败');
     }
 
-    const { url } = await response.json();
-    if (url) {
-      window.location.href = url;
+    // 重定向到 OAuth 提供商
+    if (data.url) {
+      window.location.href = data.url;
     }
   };
 

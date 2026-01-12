@@ -12,4 +12,9 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 // 创建 Supabase 客户端实例
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+// 使用 implicit flow 处理 OAuth，避免服务端 PKCE 验证问题
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    flowType: 'implicit',
+  },
+});
