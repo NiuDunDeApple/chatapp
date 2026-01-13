@@ -1,24 +1,26 @@
 import { supabase } from '@/app/database/supabase';
 
-const BUCKET_NAME = 'generated-images';
+const IMAGE_BUCKET = 'generated-images';
+const VIDEO_BUCKET = 'generated-videos';
 
-export interface UploadImageResult {
+export interface UploadResult {
   success: boolean;
   url?: string;
   error?: string;
 }
 
 export class StorageService {
-  async uploadImage(
+  private async uploadToStorage(
+    bucket: string,
     buffer: Buffer,
     fileName: string,
-    mimeType: string = 'image/png'
-  ): Promise<UploadImageResult> {
+    mimeType: string
+  ): Promise<UploadResult> {
     try {
       const timestampedPath = `${Date.now()}-${fileName}`;
 
       const { error: uploadError } = await supabase.storage
-        .from(BUCKET_NAME)
+        .from(bucket)
         .upload(timestampedPath, buffer, {
           contentType: mimeType,
           upsert: false,
@@ -33,7 +35,7 @@ export class StorageService {
       }
 
       const { data: urlData } = supabase.storage
-        .from(BUCKET_NAME)
+        .from(bucket)
         .getPublicUrl(timestampedPath);
 
       return {
@@ -48,6 +50,24 @@ export class StorageService {
       };
     }
   }
+
+  async uploadImage(
+    buffer: Buffer,
+    fileName: string,
+    mimeType: string = 'image/png'
+  ): Promise<UploadResult> {
+    return this.uploadToStorage(IMAGE_BUCKET, buffer, fileName, mimeType);
+  }
+
+  async uploadVideo(
+    buffer: Buffer,
+    fileName: string,
+    mimeType: string = 'video/mp4'
+  ): Promise<UploadResult> {
+    return this.uploadToStorage(VIDEO_BUCKET, buffer, fileName, mimeType);
+  }
 }
+
+export type UploadImageResult = UploadResult;
 
 export const storageService = new StorageService();

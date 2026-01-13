@@ -82,7 +82,7 @@ export function MessageBubble({ message, index }: MessageBubbleProps) {
         ${
           isUser
             ? 'max-w-2xl bg-[#1E293B] border border-white/10 rounded-2xl rounded-tr-none p-4 text-slate-100 leading-relaxed shadow-lg'
-            : 'flex-1 bg-white/5 border border-white/5 rounded-2xl rounded-tl-none p-4 text-slate-300'
+            : 'flex-1 min-w-0 overflow-hidden bg-white/5 border border-white/5 rounded-2xl rounded-tl-none p-4 text-slate-300'
         }
       `}
       >

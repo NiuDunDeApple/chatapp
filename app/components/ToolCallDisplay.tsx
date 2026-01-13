@@ -1,12 +1,15 @@
 'use client'
 
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, Wrench, CheckCircle, XCircle, Loader2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Wrench, CheckCircle, XCircle, Loader2, Video } from 'lucide-react'
 import type { ToolCall } from './MessageBubble'
+import { VideoCard } from './VideoCard'
 
 interface ToolCallDisplayProps {
   toolCalls: ToolCall[]
 }
+
+const VIDEO_TOOL_NAME = 'google_video_generation'
 
 export function ToolCallDisplay({ toolCalls }: ToolCallDisplayProps) {
   const [expandedTools, setExpandedTools] = useState<Set<string>>(new Set())
@@ -34,33 +37,43 @@ export function ToolCallDisplay({ toolCalls }: ToolCallDisplayProps) {
         const hasOutput = toolCall.output !== undefined
         const hasError = toolCall.error !== undefined
         const isExecuting = !hasOutput && !hasError
+        const isVideoTool = toolCall.name === VIDEO_TOOL_NAME
+
+        if (isVideoTool && isExecuting) {
+          return (
+            <VideoCard
+              key={toolCall.id}
+              status="loading"
+              prompt={toolCall.args?.prompt as string}
+            />
+          )
+        }
 
         return (
           <div
             key={toolCall.id}
             className="border border-white/10 rounded-lg overflow-hidden bg-white/5"
           >
-            {/* 工具调用头部 - 可点击折叠/展开 */}
             <button
               onClick={() => toggleTool(toolCall.id)}
               className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 transition-colors text-left"
             >
-              {/* 折叠/展开图标 */}
               {isExpanded ? (
                 <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0" />
               ) : (
                 <ChevronRight className="w-4 h-4 text-slate-400 flex-shrink-0" />
               )}
 
-              {/* 工具图标 */}
-              <Wrench className="w-4 h-4 text-blue-400 flex-shrink-0" />
+              {isVideoTool ? (
+                <Video className="w-4 h-4 text-purple-400 flex-shrink-0" />
+              ) : (
+                <Wrench className="w-4 h-4 text-blue-400 flex-shrink-0" />
+              )}
 
-              {/* 工具名称 */}
               <span className="text-sm font-medium text-slate-200 flex-1">
                 {toolCall.name}
               </span>
 
-              {/* 状态指示器 */}
               {isExecuting && (
                 <Loader2 className="w-4 h-4 text-yellow-400 animate-spin flex-shrink-0" />
               )}

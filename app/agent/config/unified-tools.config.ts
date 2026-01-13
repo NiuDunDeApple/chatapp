@@ -3,6 +3,7 @@ import { calculatorTool } from '../tools/calculator.tool';
 import { weatherTool } from '../tools/weather.tool';
 import { currentTimeTool } from '../tools/current-time.tool';
 import { googleImageGenerationTool } from '../tools/google-image-generation.tool';
+import { googleVideoGenerationTool } from '../tools/google-video-generation.tool';
 
 /**
  * 统一工具配置
@@ -53,6 +54,16 @@ export const unifiedToolsConfig: UnifiedToolConfig[] = [
     type: 'custom',
     schema: googleImageGenerationTool.schema,
     handler: googleImageGenerationTool.handler,
+  },
+  {
+    id: 'google_video_generation',
+    name: 'Google 视频生成',
+    description: '使用 Google Veo 3.1 生成视频，支持 8-60 秒时长',
+    icon: '🎬',
+    enabled: true,
+    type: 'custom',
+    schema: googleVideoGenerationTool.schema,
+    handler: googleVideoGenerationTool.handler,
   },
 
   // ==================== LangChain 预构建工具 ====================
@@ -185,8 +196,8 @@ export function getMCPServersConfig(): Record<string, {
  * 获取环境配置中默认启用的工具 ID 列表
  */
 export const environmentDefaults = {
-  development: ['calculator', 'weather', 'current_time', 'tavily', 'sequential-thinking', 'filesystem'],
-  production: ['calculator', 'weather', 'current_time', 'tavily', 'sequential-thinking', 'filesystem'],
+  development: ['calculator', 'weather', 'current_time', 'tavily', 'sequential-thinking', 'filesystem', 'google_video_generation'],
+  production: ['calculator', 'weather', 'current_time', 'tavily', 'sequential-thinking', 'filesystem', 'google_video_generation'],
   test: ['calculator', 'current_time'],
 };
 

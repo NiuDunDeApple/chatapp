@@ -7,6 +7,7 @@ import rehypeHighlight from 'rehype-highlight';
 import rehypeRaw from 'rehype-raw';
 import 'highlight.js/styles/github-dark.css';
 import { CanvasTitleCard } from './canvas/CanvasTitleCard';
+import { VideoCard } from './VideoCard';
 import { canvasStore } from '../hooks/useCanvasArtifacts';
 
 interface MarkdownRendererProps {
@@ -81,6 +82,20 @@ export function MarkdownRenderer({
               />
             );
           },
+          // @ts-ignore - 自定义 HTML 标签
+          videocard: ({ node, ...props }: any) => {
+            return (
+              <VideoCard
+                key={props.src || 'video-loading'}
+                status={props.status || 'loading'}
+                src={props.src}
+                download={props.download}
+                duration={props.duration}
+                resolution={props.resolution}
+                prompt={props.prompt}
+              />
+            );
+          },
           code({ node, inline, className, children, ...props }: any) {
             const isCodeBlock = className && inline !== true;
             if (isCodeBlock) {
@@ -147,12 +162,13 @@ export function MarkdownRenderer({
           p({ node, children, ...props }: any) {
             // 检查是否包含 canvasartifact 子元素
             // 如果包含，使用 div 替代 p 以避免 HTML 嵌套错误
-            const hasCanvasArtifact = node?.children?.some(
+            const hasCustomCard = node?.children?.some(
               (child: any) =>
-                child.type === 'element' && child.tagName === 'canvasartifact'
+                child.type === 'element' &&
+                (child.tagName === 'canvasartifact' || child.tagName === 'videocard')
             );
 
-            if (hasCanvasArtifact) {
+            if (hasCustomCard) {
               return (
                 <div
                   style={{
