@@ -2,6 +2,7 @@ import type { UnifiedToolConfig } from '../types/tool.types';
 import { calculatorTool } from '../tools/calculator.tool';
 import { weatherTool } from '../tools/weather.tool';
 import { currentTimeTool } from '../tools/current-time.tool';
+import { googleImageGenerationTool } from '../tools/google-image-generation.tool';
 
 /**
  * 统一工具配置
@@ -42,6 +43,16 @@ export const unifiedToolsConfig: UnifiedToolConfig[] = [
     type: 'custom',
     schema: currentTimeTool.schema,
     handler: currentTimeTool.handler,
+  },
+  {
+    id: 'google_image_generation',
+    name: 'Google 图片生成',
+    description: '使用 Google Gemini 生成图片并返回外链',
+    icon: '🎨',
+    enabled: true,
+    type: 'custom',
+    schema: googleImageGenerationTool.schema,
+    handler: googleImageGenerationTool.handler,
   },
 
   // ==================== LangChain 预构建工具 ====================
