@@ -8,6 +8,7 @@ import rehypeRaw from 'rehype-raw';
 import 'highlight.js/styles/github-dark.css';
 import { CanvasTitleCard } from './canvas/CanvasTitleCard';
 import { VideoCard } from './VideoCard';
+import { ImageCard } from './ImageCard';
 import { canvasStore } from '../hooks/useCanvasArtifacts';
 
 interface MarkdownRendererProps {
@@ -96,6 +97,19 @@ export function MarkdownRenderer({
               />
             );
           },
+          // @ts-ignore - 自定义 HTML 标签
+          imagecard: ({ node, ...props }: any) => {
+            return (
+              <ImageCard
+                key={props.src || 'image-loading'}
+                status={props.status || 'loading'}
+                src={props.src}
+                download={props.download}
+                prompt={props.prompt}
+                aspectRatio={props.aspectratio}
+              />
+            );
+          },
           code({ node, inline, className, children, ...props }: any) {
             const isCodeBlock = className && inline !== true;
             if (isCodeBlock) {
@@ -165,7 +179,7 @@ export function MarkdownRenderer({
             const hasCustomCard = node?.children?.some(
               (child: any) =>
                 child.type === 'element' &&
-                (child.tagName === 'canvasartifact' || child.tagName === 'videocard')
+                (child.tagName === 'canvasartifact' || child.tagName === 'videocard' || child.tagName === 'imagecard')
             );
 
             if (hasCustomCard) {

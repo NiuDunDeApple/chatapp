@@ -1,15 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, Wrench, CheckCircle, XCircle, Loader2, Video } from 'lucide-react'
+import { ChevronDown, ChevronRight, Wrench, CheckCircle, XCircle, Loader2, Video, Image as ImageIcon } from 'lucide-react'
 import type { ToolCall } from './MessageBubble'
 import { VideoCard } from './VideoCard'
+import { ImageCard } from './ImageCard'
 
 interface ToolCallDisplayProps {
   toolCalls: ToolCall[]
 }
 
 const VIDEO_TOOL_NAME = 'google_video_generation'
+const IMAGE_TOOL_NAME = 'google_image_generation'
 
 export function ToolCallDisplay({ toolCalls }: ToolCallDisplayProps) {
   const [expandedTools, setExpandedTools] = useState<Set<string>>(new Set())
@@ -38,10 +40,21 @@ export function ToolCallDisplay({ toolCalls }: ToolCallDisplayProps) {
         const hasError = toolCall.error !== undefined
         const isExecuting = !hasOutput && !hasError
         const isVideoTool = toolCall.name === VIDEO_TOOL_NAME
+        const isImageTool = toolCall.name === IMAGE_TOOL_NAME
 
         if (isVideoTool && isExecuting) {
           return (
             <VideoCard
+              key={toolCall.id}
+              status="loading"
+              prompt={toolCall.args?.prompt as string}
+            />
+          )
+        }
+
+        if (isImageTool && isExecuting) {
+          return (
+            <ImageCard
               key={toolCall.id}
               status="loading"
               prompt={toolCall.args?.prompt as string}
@@ -66,6 +79,8 @@ export function ToolCallDisplay({ toolCalls }: ToolCallDisplayProps) {
 
               {isVideoTool ? (
                 <Video className="w-4 h-4 text-purple-400 flex-shrink-0" />
+              ) : isImageTool ? (
+                <ImageIcon className="w-4 h-4 text-blue-400 flex-shrink-0" />
               ) : (
                 <Wrench className="w-4 h-4 text-blue-400 flex-shrink-0" />
               )}

@@ -83,7 +83,7 @@ export const googleImageGenerationTool: ToolConfig<GoogleImageGenerationParams> 
             return `错误：图片上传失败 - ${uploadResult.error}`;
           }
 
-          return `图片已生成，请在回复中直接展示以下 markdown 图片给用户：\n\n![生成的图片](${uploadResult.url})`;
+          return `图片已生成，请在回复中直接展示以下组件：\n\n<imagecard status="ready" src="${uploadResult.url}" download="${uploadResult.url}" prompt="${prompt}" aspectRatio="${aspectRatio}"></imagecard>`;
         }
       }
 
