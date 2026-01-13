@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useState, useRef } from 'react'
 import { mapStoredMessagesToChatMessages, HumanMessage, AIMessage } from '@langchain/core/messages'
-import type { Message } from '../components/MessageBubble'
+import type { Message, ToolCall } from '../components/MessageBubble'
 import { canvasStore } from './useCanvasArtifacts'
 import { fetchWithAuth } from '@/app/utils/api'
 
@@ -122,6 +122,43 @@ export function useChatHistory(
             }
           })
         }
+
+        const toolCallById = new Map<string, ToolCall>()
+        historyMsgs.forEach((msg) => {
+          const msgType = msg.getType?.() || (msg as any)._getType?.()
+          if (msgType !== 'ai') {
+            return
+          }
+          const toolCalls = (msg as any).tool_calls as ToolCall[] | undefined
+          toolCalls?.forEach((toolCall) => {
+            if (toolCall?.id) {
+              toolCallById.set(toolCall.id, {
+                id: toolCall.id,
+                name: toolCall.name,
+                args: toolCall.args ?? {},
+              })
+            }
+          })
+        })
+
+        historyMsgs = historyMsgs.map((msg, idx) => {
+          const msgType = msg.getType?.() || (msg as any)._getType?.()
+          if (msgType !== 'tool') {
+            return msg
+          }
+          const toolMessage = msg as any
+          const toolCallId = toolMessage.tool_call_id ?? toolMessage.toolCallId ?? toolMessage.id
+          const base = toolCallId ? toolCallById.get(toolCallId) : undefined
+          const isError = toolMessage.status === 'error' || toolMessage.status === 'failed'
+          const toolCall: ToolCall = {
+            id: toolCallId ?? `tool-${idx}`,
+            name: base?.name ?? toolMessage.name ?? 'tool',
+            args: base?.args ?? {},
+            output: isError ? undefined : toolMessage.content,
+            error: isError ? String(toolMessage.content ?? '') : undefined,
+          }
+          return { ...toolMessage, toolCallResults: [toolCall] } as Message
+        })
 
         // 3. 更新消息列表
         onLoadMessages(historyMsgs)

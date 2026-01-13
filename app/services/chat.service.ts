@@ -1,4 +1,9 @@
-import { HumanMessage, mapStoredMessageToChatMessage } from '@langchain/core/messages';
+import {
+  HumanMessage,
+  mapChatMessagesToStoredMessages,
+  mapStoredMessageToChatMessage,
+  type StoredMessage,
+} from '@langchain/core/messages';
 import { getApp } from '@/app/agent/chatbot';
 import { createSession } from '@/app/database';
 import { randomUUID } from 'crypto';
@@ -26,7 +31,11 @@ export class ChatService {
     if (typeof message === 'object' && message !== null) {
       // 对象格式：尝试重建 LangChain 消息
       try {
-        return mapStoredMessageToChatMessage(message);
+        const reconstructed = mapStoredMessageToChatMessage(message as StoredMessage);
+        if (reconstructed instanceof HumanMessage) {
+          return reconstructed;
+        }
+        throw new Error('仅支持 human 类型的用户消息');
       } catch (error) {
         console.error('重建消息对象失败:', error);
         // 如果重建失败，尝试提取 content
@@ -200,15 +209,12 @@ export class ChatService {
       configurable: { thread_id },
     });
 
-    // 序列化消息对象
     const messages = state?.values?.messages || [];
-    const serializedMessages = messages.map((msg: any) =>
-      JSON.parse(JSON.stringify(msg))
-    );
+    const storedMessages = mapChatMessagesToStoredMessages(messages);
 
     return {
       thread_id,
-      history: serializedMessages,
+      history: storedMessages,
     };
   }
 }
