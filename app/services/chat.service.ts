@@ -157,17 +157,19 @@ export class ChatService {
           };
         }
       } else if (event.event === 'on_tool_end') {
-        // 透传完整的工具执行信息
+        const toolCallId = event.data?.tool_call_id ?? event.data?.toolCallId;
         yield {
           type: 'tool_result',
           name: event.name,
+          tool_call_id: toolCallId,
           data: event.data,
         };
       } else if (event.event === 'on_tool_error') {
-        // 透传完整的错误信息
+        const toolCallId = event.data?.tool_call_id ?? event.data?.toolCallId;
         yield {
           type: 'tool_error',
           name: event.name,
+          tool_call_id: toolCallId,
           data: event.data,
         };
       }
@@ -177,21 +179,15 @@ export class ChatService {
     const finalState = await app.getState(threadConfig);
     const allMessages = finalState?.values?.messages || [];
 
-    // 序列化消息对象
-    const serializedMessage = completeMessage
-      ? JSON.parse(JSON.stringify(completeMessage))
-      : null;
-    const serializedMessages = allMessages.map((msg: any) =>
-      JSON.parse(JSON.stringify(msg))
-    );
+    const storedMessages = mapChatMessagesToStoredMessages(allMessages);
+    const lastMessage = storedMessages.length > 0 ? storedMessages[storedMessages.length - 1] : null;
 
-    // 发送结束标记
     yield {
       type: 'end',
       status: 'success',
       thread_id: threadId,
-      message: serializedMessage,
-      messages: serializedMessages,
+      message: lastMessage,
+      messages: storedMessages,
     };
   }
 

@@ -124,41 +124,159 @@ export function useChatHistory(
         }
 
         const toolCallById = new Map<string, ToolCall>()
+        const toolResultById = new Map<string, { output?: string; error?: string }>()
+
         historyMsgs.forEach((msg) => {
           const msgType = msg.getType?.() || (msg as any)._getType?.()
-          if (msgType !== 'ai') {
-            return
+          if (msgType === 'ai') {
+            const toolCalls = (msg as any).tool_calls as ToolCall[] | undefined
+            toolCalls?.forEach((toolCall) => {
+              if (toolCall?.id) {
+                toolCallById.set(toolCall.id, {
+                  id: toolCall.id,
+                  name: toolCall.name,
+                  args: toolCall.args ?? {},
+                })
+              }
+            })
           }
-          const toolCalls = (msg as any).tool_calls as ToolCall[] | undefined
-          toolCalls?.forEach((toolCall) => {
-            if (toolCall?.id) {
-              toolCallById.set(toolCall.id, {
-                id: toolCall.id,
-                name: toolCall.name,
-                args: toolCall.args ?? {},
-              })
+          if (msgType === 'tool') {
+            const toolMessage = msg as any
+            const toolCallId = toolMessage.tool_call_id ?? toolMessage.toolCallId ?? toolMessage.id
+            if (!toolCallId) {
+              return
             }
-          })
+            const isError = toolMessage.status === 'error' || toolMessage.status === 'failed'
+            toolResultById.set(toolCallId, {
+              output: isError ? undefined : toolMessage.content,
+              error: isError ? String(toolMessage.content ?? '') : undefined,
+            })
+          }
         })
 
-        historyMsgs = historyMsgs.map((msg, idx) => {
+        const mergeToolCalls = (primary: ToolCall[], incoming: ToolCall[]) => {
+          const merged = new Map<string, ToolCall>()
+          primary.forEach((toolCall) => merged.set(toolCall.id, toolCall))
+          incoming.forEach((toolCall) => merged.set(toolCall.id, toolCall))
+          return Array.from(merged.values())
+        }
+
+        const getContentText = (msg: Message) => {
+          if (typeof msg.content === 'string') {
+            return msg.content.trim()
+          }
+          if (Array.isArray(msg.content)) {
+            return msg.content
+              .map((block: any) => {
+                if (typeof block === 'string') {
+                  return block
+                }
+                if (block && typeof block === 'object' && 'text' in block) {
+                  return block.text ?? ''
+                }
+                return ''
+              })
+              .join('')
+              .trim()
+          }
+          return ''
+        }
+
+        const buildToolCallResults = (msg: Message) => {
+          const toolCalls = (msg as any).tool_calls as ToolCall[] | undefined
+          if (!toolCalls || toolCalls.length === 0) {
+            return [] as ToolCall[]
+          }
+          return toolCalls.map((toolCall) => {
+            const base = toolCall.id ? toolCallById.get(toolCall.id) : undefined
+            const result = toolCall.id ? toolResultById.get(toolCall.id) : undefined
+            return {
+              id: toolCall.id,
+              name: base?.name ?? toolCall.name ?? 'tool',
+              args: base?.args ?? toolCall.args ?? {},
+              output: result?.error ? undefined : result?.output,
+              error: result?.error,
+            }
+          })
+        }
+
+        const mergeContent = (base: Message, incoming: Message) => {
+          if (!incoming.content) {
+            return
+          }
+          if (!base.content) {
+            base.content = incoming.content
+            return
+          }
+          if (typeof base.content === 'string' && typeof incoming.content === 'string') {
+            base.content = `${base.content}\n\n${incoming.content}`
+            return
+          }
+          const toBlocks = (content: any) => {
+            if (Array.isArray(content)) {
+              return content
+            }
+            if (typeof content === 'string') {
+              return [{ text: content }]
+            }
+            return []
+          }
+          base.content = [...toBlocks(base.content), ...toBlocks(incoming.content)]
+        }
+
+        const mergedHistory: Message[] = []
+        let pendingAi: Message | null = null
+        let pendingTools: ToolCall[] = []
+
+        for (const msg of historyMsgs) {
           const msgType = msg.getType?.() || (msg as any)._getType?.()
-          if (msgType !== 'tool') {
-            return msg
+
+          if (msgType === 'human') {
+            if (pendingAi) {
+              if (pendingTools.length > 0) {
+                ;(pendingAi as any).toolCallResults = pendingTools
+              }
+              mergedHistory.push(pendingAi)
+              pendingAi = null
+              pendingTools = []
+            }
+            mergedHistory.push(msg)
+            continue
           }
-          const toolMessage = msg as any
-          const toolCallId = toolMessage.tool_call_id ?? toolMessage.toolCallId ?? toolMessage.id
-          const base = toolCallId ? toolCallById.get(toolCallId) : undefined
-          const isError = toolMessage.status === 'error' || toolMessage.status === 'failed'
-          const toolCall: ToolCall = {
-            id: toolCallId ?? `tool-${idx}`,
-            name: base?.name ?? toolMessage.name ?? 'tool',
-            args: base?.args ?? {},
-            output: isError ? undefined : toolMessage.content,
-            error: isError ? String(toolMessage.content ?? '') : undefined,
+
+          if (msgType === 'tool') {
+            const toolMessage = msg as any
+            const toolCallId = toolMessage.tool_call_id ?? toolMessage.toolCallId ?? toolMessage.id
+            if (toolCallId && !toolCallById.has(toolCallId)) {
+              toolCallById.set(toolCallId, {
+                id: toolCallId,
+                name: toolMessage.name ?? 'tool',
+                args: {},
+              })
+            }
+            continue
           }
-          return { ...toolMessage, toolCallResults: [toolCall] } as Message
-        })
+
+          if (!pendingAi) {
+            pendingAi = msg
+          } else {
+            mergeContent(pendingAi, msg)
+          }
+
+          const toolResults = buildToolCallResults(msg)
+          if (toolResults.length > 0) {
+            pendingTools = mergeToolCalls(pendingTools, toolResults)
+          }
+        }
+
+        if (pendingAi) {
+          if (pendingTools.length > 0) {
+            ;(pendingAi as any).toolCallResults = pendingTools
+          }
+          mergedHistory.push(pendingAi)
+        }
+
+        historyMsgs = mergedHistory
 
         // 3. 更新消息列表
         onLoadMessages(historyMsgs)

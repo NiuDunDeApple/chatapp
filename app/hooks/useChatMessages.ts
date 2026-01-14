@@ -150,13 +150,16 @@ export function useChatMessages() {
    * @param toolName - 工具名称
    * @param output - 工具输出结果
    */
-  const updateToolResult = useCallback((messageId: string, toolName: string, output: any) => {
+  const updateToolResult = useCallback((messageId: string, toolName: string, output: any, toolCallId?: string) => {
     setMessages(prev => prev.map(msg => {
       if (msg.id === messageId) {
         const toolCalls = msg.toolCallResults || []
-        const updatedToolCalls = toolCalls.map(tc =>
-          tc.name === toolName ? { ...tc, output } : tc
-        )
+        const updatedToolCalls = toolCalls.map(tc => {
+          if (toolCallId) {
+            return tc.id === toolCallId ? { ...tc, output } : tc
+          }
+          return tc.name === toolName ? { ...tc, output } : tc
+        })
         return { ...msg, toolCallResults: updatedToolCalls } as Message
       }
       return msg
@@ -169,13 +172,16 @@ export function useChatMessages() {
    * @param toolName - 工具名称
    * @param error - 错误信息
    */
-  const updateToolError = useCallback((messageId: string, toolName: string, error: string) => {
+  const updateToolError = useCallback((messageId: string, toolName: string, error: string, toolCallId?: string) => {
     setMessages(prev => prev.map(msg => {
       if (msg.id === messageId) {
         const toolCalls = msg.toolCallResults || []
-        const updatedToolCalls = toolCalls.map(tc =>
-          tc.name === toolName ? { ...tc, error } : tc
-        )
+        const updatedToolCalls = toolCalls.map(tc => {
+          if (toolCallId) {
+            return tc.id === toolCallId ? { ...tc, error } : tc
+          }
+          return tc.name === toolName ? { ...tc, error } : tc
+        })
         return { ...msg, toolCallResults: updatedToolCalls } as Message
       }
       return msg

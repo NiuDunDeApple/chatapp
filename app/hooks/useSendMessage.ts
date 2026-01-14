@@ -21,8 +21,8 @@ interface UseSendMessageParams {
   fetchSessions: () => void                            // 重新获取会话列表
   updateToolCalls: (messageId: string, toolCalls: ToolCall[]) => void  // 更新工具调用
   addToolCall: (messageId: string, toolCall: ToolCall) => void  // 添加工具调用
-  updateToolResult: (messageId: string, toolName: string, output: any) => void  // 更新工具结果
-  updateToolError: (messageId: string, toolName: string, error: string) => void  // 更新工具错误
+  updateToolResult: (messageId: string, toolName: string, output: any, toolCallId?: string) => void  // 更新工具结果
+  updateToolError: (messageId: string, toolName: string, error: string, toolCallId?: string) => void  // 更新工具错误
 }
 
 /**
@@ -35,10 +35,13 @@ interface UseSendMessageParams {
  * 4. 错误处理
  *
  * 流式响应格式:
- * - { type: 'session', thread_id: '...' } - 新会话 ID（首次发送消息时）
- * - { type: 'chunk', content: '...' } - 内容片段
- * - { type: 'end' } - 流结束
- * - { type: 'error', message: '...' } - 错误信息
+ * - event: session / data: { type: 'session', thread_id: '...' }
+ * - event: message.delta / data: { type: 'chunk', content: '...' }
+ * - event: tool.calls / data: { type: 'tool_calls', tool_calls: [...] }
+ * - event: tool.result / data: { type: 'tool_result', ... }
+ * - event: tool.error / data: { type: 'tool_error', ... }
+ * - event: end / data: { type: 'end', ... }
+ * - event: error / data: { type: 'error', message: '...' }
  */
 
 /**
@@ -236,79 +239,85 @@ export function useSendMessage({
       }
 
       const decoder = new TextDecoder()
-      let buffer = ''  // 缓冲区,处理跨块的 JSON
-      let newSessionId: string | null = null // 记录新创建的会话 ID
-      let canvasFullContent = ''  // Canvas 解析用的完整内容缓冲
+      let buffer = ''
+      let newSessionId: string | null = null
+      let canvasFullContent = ''
 
-      // 6. 逐块读取响应流
+      const parseSseEvents = (raw: string) => {
+        const chunks = raw.split('\n\n')
+        const remainder = chunks.pop() || ''
+        const events: Array<{ name: string; data: any }> = []
+
+        for (const chunk of chunks) {
+          const lines = chunk.split('\n').map((line) => line.trim())
+          if (lines.length === 0) {
+            continue
+          }
+          let eventName = 'message'
+          const dataLines: string[] = []
+          for (const line of lines) {
+            if (line.startsWith('event:')) {
+              eventName = line.slice(6).trim()
+            } else if (line.startsWith('data:')) {
+              dataLines.push(line.slice(5).trim())
+            }
+          }
+          if (dataLines.length === 0) {
+            continue
+          }
+          const dataStr = dataLines.join('\n')
+          try {
+            const data = JSON.parse(dataStr)
+            events.push({ name: eventName, data })
+          } catch (parseError) {
+            console.error('解析流数据错误:', parseError)
+          }
+        }
+        return { events, remainder }
+      }
+
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
 
-        // 解码二进制数据为文本
         buffer += decoder.decode(value, { stream: true })
+        const parsed = parseSseEvents(buffer)
+        buffer = parsed.remainder
 
-        // 按行分割(每行是一个 JSON 对象)
-        const lines = buffer.split('\n')
-        buffer = lines.pop() || ''  // 保留不完整的行到缓冲区
+        for (const event of parsed.events) {
+          const data = event.data
+          const payloadType = data.type ?? event.name
 
-        // 处理每一行
-        for (const line of lines) {
-          if (line.trim()) {
-            try {
-              const data = JSON.parse(line)
-
-              // 处理新会话 ID
-              if (data.type === 'session' && data.thread_id) {
-                newSessionId = data.thread_id
-                sessionIdRef.current = newSessionId
-                setSessionId(newSessionId, true)
-                // 收到新会话 ID 时立即刷新右侧会话列表
-                fetchSessions()
-              }
-              // 处理内容片段
-              else if (data.type === 'chunk' && data.content) {
-                // Canvas 解析：累积内容并解析
-                canvasFullContent += data.content
-
-                canvasParser.parse(assistantMessage.id!, data.content)
-
-                // 正常更新消息内容
-                updateMessageContent(assistantMessage.id!, data.content)
-              }
-              // 处理工具调用
-              else if (data.type === 'tool_calls' && data.tool_calls) {
-                updateToolCalls(assistantMessage.id!, data.tool_calls)
-              }
-              // 处理工具执行结果
-              else if (data.type === 'tool_result' && data.name) {
-                // 兼容新旧格式：优先使用 data.data.output，降级到 data.output
-                const output = data.data?.output ?? data.output
-                updateToolResult(assistantMessage.id!, data.name, output)
-              }
-              // 处理工具执行错误
-              else if (data.type === 'tool_error' && data.name) {
-                // 兼容新旧格式：优先使用 data.data.error，降级到 data.error
-                const error = data.data?.error?.message || data.data?.error || data.error
-                console.error('工具执行错误:', data.name, error)
-                updateToolError(assistantMessage.id!, data.name, error || '未知错误')
-              }
-              // 流结束
-              else if (data.type === 'end') {
-                // 从最终消息中提取工具调用信息(如果有)
-                if (data.message && data.message.tool_calls) {
-                  updateToolCalls(assistantMessage.id!, data.message.tool_calls)
-                }
-                finishStreaming(assistantMessage.id!)
-                break
-              }
-              // 服务器错误
-              else if (data.type === 'error') {
-                throw new Error(data.message || '服务器错误')
-              }
-            } catch (parseError) {
-              console.error('解析流数据错误:', parseError)
+          if (payloadType === 'session' && data.thread_id) {
+            const threadId = data.thread_id as string
+            newSessionId = threadId
+            sessionIdRef.current = threadId
+            setSessionId(threadId, true)
+            fetchSessions()
+          } else if ((payloadType === 'chunk' || event.name === 'message.delta') && data.content) {
+            canvasFullContent += data.content
+            canvasParser.parse(assistantMessage.id!, data.content)
+            updateMessageContent(assistantMessage.id!, data.content)
+          } else if ((payloadType === 'tool_calls' || event.name === 'tool.calls') && data.tool_calls) {
+            updateToolCalls(assistantMessage.id!, data.tool_calls)
+          } else if ((payloadType === 'tool_result' || event.name === 'tool.result') && data.name) {
+            const output = data.data?.output ?? data.output
+            const toolCallId = data.tool_call_id ?? data.data?.tool_call_id
+            updateToolResult(assistantMessage.id!, data.name, output, toolCallId)
+          } else if ((payloadType === 'tool_error' || event.name === 'tool.error') && data.name) {
+            const error = data.data?.error?.message || data.data?.error || data.error
+            const toolCallId = data.tool_call_id ?? data.data?.tool_call_id
+            console.error('工具执行错误:', data.name, error)
+            updateToolError(assistantMessage.id!, data.name, error || '未知错误', toolCallId)
+          } else if (payloadType === 'end' || event.name === 'end') {
+            const toolCalls = data.message?.tool_calls ?? data.message?.data?.tool_calls
+            if (toolCalls) {
+              updateToolCalls(assistantMessage.id!, toolCalls)
             }
+            finishStreaming(assistantMessage.id!)
+            break
+          } else if (payloadType === 'error' || event.name === 'error') {
+            throw new Error(data.message || '服务器错误')
           }
         }
       }
