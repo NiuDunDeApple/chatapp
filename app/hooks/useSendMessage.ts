@@ -296,7 +296,10 @@ export function useSendMessage({
             fetchSessions()
           } else if ((payloadType === 'chunk' || event.name === 'message.delta') && data.content) {
             canvasFullContent += data.content
-            canvasParser.parse(assistantMessage.id!, data.content)
+            const canvasEnabled = selectedTools?.includes('canvas') ?? false
+            if (canvasEnabled) {
+              canvasParser.parse(assistantMessage.id!, data.content)
+            }
             updateMessageContent(assistantMessage.id!, data.content)
           } else if ((payloadType === 'tool_calls' || event.name === 'tool.calls') && data.tool_calls) {
             updateToolCalls(assistantMessage.id!, data.tool_calls)

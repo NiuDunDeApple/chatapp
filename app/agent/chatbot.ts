@@ -10,7 +10,7 @@ import { SupabaseSaver } from '@skroyc/langgraph-supabase-checkpointer';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
 import { createModel } from './utils/models';
 import { createLangChainTools } from './utils/tools';
-import { getCanvasSystemPrompt, generateArtifactId } from '../canvas/canvas-prompt';
+import { getCanvasSystemPrompt, getToolUsagePrompt, generateArtifactId } from '../canvas/canvas-prompt';
 import { supabase } from '../database/supabase';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -27,27 +27,29 @@ const appCache = new Map<string, any>();
 async function createWorkflow(modelId?: string, toolIds?: string[]) {
   console.log('创建 workflow - 模型:', modelId, '工具:', toolIds);
 
-  // 创建模型实例
   const model = createModel(modelId);
-
-  // 创建工具实例（异步）
   const tools = await createLangChainTools(toolIds);
-
-  // 绑定工具到模型
   const modelWithTools = tools.length > 0 ? model.bindTools(tools) : model;
 
-  // 聊天节点：处理用户输入并生成回复
+  const canvasEnabled = toolIds?.includes('canvas') ?? false;
+  const hasSelectedTools = (toolIds?.length ?? 0) > 0;
+
   async function chatbotNode(state: typeof MessagesAnnotation.State) {
     try {
-      // 为每次对话生成唯一的 artifact ID
-      const artifactId = generateArtifactId();
+      let messagesWithSystem = state.messages;
 
-      // 注入 Canvas System Prompt（包含生成的 artifact ID）
-      const canvasSystemPrompt = getCanvasSystemPrompt(artifactId);
-      const systemMessage = new SystemMessage(canvasSystemPrompt);
+      if (hasSelectedTools) {
+        const toolUsagePrompt = getToolUsagePrompt();
+        const toolUsageMessage = new SystemMessage(toolUsagePrompt);
+        messagesWithSystem = [toolUsageMessage, ...messagesWithSystem];
+      }
 
-      // 将系统消息添加到消息数组开头
-      const messagesWithSystem = [systemMessage, ...state.messages];
+      if (canvasEnabled) {
+        const artifactId = generateArtifactId();
+        const canvasSystemPrompt = getCanvasSystemPrompt(artifactId);
+        const systemMessage = new SystemMessage(canvasSystemPrompt);
+        messagesWithSystem = [systemMessage, ...messagesWithSystem];
+      }
 
       const response = await modelWithTools.invoke(messagesWithSystem);
       console.log('模型响应成功，类型:', response._getType?.());

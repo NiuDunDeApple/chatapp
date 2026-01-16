@@ -44,6 +44,9 @@ export default function ChatPage() {
   const [activeArtifact, setActiveArtifact] = useState<CanvasArtifact | null>(null);
   const [isCanvasVisible, setIsCanvasVisible] = useState(false);
 
+  // 会话级工具选择状态（切换会话时重置）
+  const [selectedTools, setSelectedTools] = useState<string[]>([]);
+
   // 监听 canvas store 变化
   useEffect(() => {
     const unsubscribe = canvasStore.subscribe(() => {
@@ -214,6 +217,7 @@ export default function ChatPage() {
       currentMessageCount: messages.length,
       isLoadingHistory,
     })
+    setSelectedTools([]);
   }, [sessionId, messages.length, isLoadingHistory])
 
   // ==================== 消息发送 ====================
@@ -292,6 +296,8 @@ export default function ChatPage() {
                   availableModels={availableModels}
                   currentModel={currentModel}
                   onModelChange={handleModelChange}
+                  selectedTools={selectedTools}
+                  onToolsChange={setSelectedTools}
                 />
               </div>
             </div>

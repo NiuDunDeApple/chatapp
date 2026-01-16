@@ -13,6 +13,8 @@ interface ChatInputProps {
   availableModels?: Model[]
   currentModel?: string
   onModelChange?: (modelId: string) => void
+  selectedTools?: string[]
+  onToolsChange?: (tools: string[]) => void
 }
 
 export interface ChatInputHandle {
@@ -33,9 +35,13 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
     availableModels = [],
     currentModel = '',
     onModelChange,
+    selectedTools: controlledSelectedTools,
+    onToolsChange,
   }, ref) => {
     const [input, setInput] = useState('')
-    const [selectedTools, setSelectedTools] = useState<string[]>([])
+    const [internalSelectedTools, setInternalSelectedTools] = useState<string[]>([])
+    const selectedTools = controlledSelectedTools ?? internalSelectedTools
+    const setSelectedTools = onToolsChange ?? setInternalSelectedTools
     const [uploadedImages, setUploadedImages] = useState<File[]>([])
     const [imagePreviews, setImagePreviews] = useState<string[]>([])
     const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -79,13 +85,14 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
   }
 
   const handleToolToggle = (toolId: string) => {
-    setSelectedTools((prev) =>
-      prev.includes(toolId) ? prev.filter((id) => id !== toolId) : [...prev, toolId]
-    )
+    const newTools = selectedTools.includes(toolId)
+      ? selectedTools.filter((id) => id !== toolId)
+      : [...selectedTools, toolId]
+    setSelectedTools(newTools)
   }
 
   const handleRemoveTool = (toolId: string) => {
-    setSelectedTools((prev) => prev.filter((id) => id !== toolId))
+    setSelectedTools(selectedTools.filter((id) => id !== toolId))
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

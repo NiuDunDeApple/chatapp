@@ -124,7 +124,7 @@ export const googleVideoGenerationTool: ToolConfig<GoogleVideoGenerationParams> 
         console.log(`[GoogleVideoGeneration] Polling... elapsed: ${Math.round(elapsed / 1000)}s`);
 
         await sleep(pollInterval);
-        operation = await client.operations.get({ operation });
+        operation = await client.operations.getVideosOperation({ operation });
         pollInterval = Math.min(pollInterval * 2, MAX_POLL_INTERVAL_MS);
       }
 
