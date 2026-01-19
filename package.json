@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "langgraph": "npx @langchain/langgraph-cli dev",
     "lint": "next lint",
     "test": "vitest",
     "test:run": "vitest run",

@@ -1,0 +1,6 @@
+{
+    "graphs": {
+        "deepresearch": "./app/agent/deepresearch/graph.ts:graph"
+    },
+    "env": "./.env"
+}

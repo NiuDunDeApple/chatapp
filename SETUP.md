@@ -76,9 +76,11 @@ pnpm dev
 
 ### 必需变量
 
-| 变量名           | 说明            | 示例     |
-| ---------------- | --------------- | -------- |
-| `OPENAI_API_KEY` | OpenAI API 密钥 | `sk-xxx` |
+| 变量名            | 说明                     | 示例     |
+| ----------------- | ------------------------ | -------- |
+| `GOOGLE_API_KEY`  | Google Gemini API 密钥   | `xxx`    |
+| `TAVILY_API_KEY`  | Tavily 搜索 API 密钥     | `tvly-`  |
+| `OPENAI_API_KEY`  | OpenAI API 密钥（可选）  | `sk-xxx` |
 
 ### 可选变量
 
