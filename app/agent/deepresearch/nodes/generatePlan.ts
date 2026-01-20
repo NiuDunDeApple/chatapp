@@ -29,7 +29,7 @@ export async function generatePlanNode(
 
   const modelId = config?.configurable?.modelId as string | undefined;
   const llm = createModel(modelId);
-  const promptMessages = isFirstPlan
+  const promptMessages: any = isFirstPlan
     ? [...messages, new HumanMessage(planPrompt)]
     : [...messages, userFeedback];
   const structuredLlm = llm.withStructuredOutput(planSchema, {
@@ -40,7 +40,7 @@ export async function generatePlanNode(
   try {
     const plan = await structuredLlm.invoke(promptMessages);
 
-    const historyMessages = [...promptMessages, plan.raw]
+    const historyMessages: any = [...promptMessages, plan.raw]
 
 
     return {

@@ -44,9 +44,9 @@ export const DeepResearchStateAnnotation = Annotation.Root({
   generatedContent: Annotation<ContentSection[]>({
     // 已完成章节内容，使用数组合并 reducer
     reducer: (
-      last: ContentSection[] | undefined,
-      update: ContentSection[] | undefined
-    ) => update ?? last ?? [],
+      last: ContentSection[],
+      update: ContentSection[]
+    ) => last?.concat(update!),
     default: () => [],
   }),
   status: Annotation<ResearchStatus>({
@@ -59,8 +59,10 @@ export const DeepResearchStateAnnotation = Annotation.Root({
   }),
   progress: Annotation<number>({
     // 进度百分比（0-100）
-    reducer: (last: number | undefined, update: number | undefined) =>
-      update ?? last ?? 0,
+    reducer: (last: number, update: number) => {
+      if (update < 0) return last - update
+      else return update
+    },
     default: () => 0,
   }),
   error: Annotation<string | undefined>({

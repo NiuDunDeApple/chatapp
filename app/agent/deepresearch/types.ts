@@ -1,4 +1,3 @@
-import { BaseMessage } from '@langchain/core/messages';
 
 export type ResearchStatus =
   | 'analyzing'
@@ -26,17 +25,4 @@ export interface ContentSection {
   title: string;
   content: string;
   timestamp: Date;
-}
-
-export interface DeepResearchState<T> {
-  question: string;
-  analysis?: QuestionAnalysis;
-  plan?: T;
-  generatedContent: ContentSection[];
-  status: ResearchStatus;
-  progress: number;
-  error?: string;
-  finalArtifact?: string;
-  messages: BaseMessage[];
-  approvalStatus?: PlanApprovalStatus;
 }

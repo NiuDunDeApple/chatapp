@@ -23,25 +23,25 @@ export async function generateCanvasNode(
 
 章节内容：
 ${sortedContent
-  .map(
-    (section) => `## ${section.title}
+      .map(
+        (section) => `## ${section.title}
 ${section.content}`
-  )
-  .join('\n\n')}
+      )
+      .join('\n\n')}
 
 要求：
 1. 必须输出 canvasArtifact 标签，使用系统提供的 artifactId
 2. 组件应清晰展示研究结构（标题、章节、要点）
-3. 使用 TailwindCSS 完成布局与样式
-4. 不要引用外部库（除 lucide-react）
-5. 输出代码后必须添加简短的功能总结
+3. 包含章节内容的所有内容不要遗漏
+4. 使用 TailwindCSS 完成布局与样式，根据内容合适的排版
+5. 不要引用外部库（除 lucide-react）
+6. 输出代码后必须添加简短的功能总结
 `;
 
   const modelId = config?.configurable?.modelId as string | undefined;
   const llm = createModel(modelId);
   const response = await llm.invoke([
     new SystemMessage(systemPrompt),
-    ...messages,
     new HumanMessage(reportPrompt),
   ]);
 
