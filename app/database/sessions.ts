@@ -2,6 +2,11 @@ import { supabase } from './supabase';
 import { SupabaseClient } from '@supabase/supabase-js';
 
 /**
+ * Session 类型
+ */
+export type SessionType = 'chat' | 'deepresearch';
+
+/**
  * Session 数据类型
  */
 export interface SessionRow {
@@ -9,6 +14,7 @@ export interface SessionRow {
   name: string;
   created_at: string;
   user_id?: string; // 用户ID
+  type: SessionType; // 会话类型：chat | deepresearch
 }
 
 /**
@@ -27,17 +33,11 @@ export function initSessionTable() {
   // Supabase 不需要运行时初始化表，表应该在 Supabase 控制台中预先创建
 }
 
-/**
- * 创建新会话
- * @param id 会话ID
- * @param name 会话名称
- * @param userId 用户ID
- * @param client Supabase 客户端（可选，如果不提供则使用默认客户端）
- */
 export async function createSession(
   id: string,
   name: string,
   userId: string,
+  type: SessionType,
   client?: SupabaseClient
 ): Promise<void> {
   const db = client || supabase;
@@ -47,6 +47,7 @@ export async function createSession(
       id,
       name,
       user_id: userId,
+      type,
     });
 
   if (error) {
@@ -54,16 +55,21 @@ export async function createSession(
   }
 }
 
-/**
- * 获取所有会话列表
- * @param client Supabase 客户端（可选，如果不提供则使用默认客户端）
- */
-export async function getAllSessions(client?: SupabaseClient): Promise<SessionRow[]> {
+export async function getAllSessions(
+  client?: SupabaseClient,
+  type?: SessionType
+): Promise<SessionRow[]> {
   const db = client || supabase;
-  const { data, error } = await db
+  let query = db
     .from('sessions')
     .select('*')
     .order('created_at', { ascending: false });
+
+  if (type) {
+    query = query.eq('type', type);
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     throw new Error(`获取会话列表失败: ${error.message}`);

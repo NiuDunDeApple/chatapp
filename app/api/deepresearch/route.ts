@@ -3,6 +3,36 @@ import { NextRequest, NextResponse } from 'next/server';
 import { deepResearchService } from '@/app/services';
 import { withAuth } from '@/app/middleware/auth';
 
+export const GET = withAuth(async (request: NextRequest, auth) => {
+  try {
+    const { searchParams } = new URL(request.url);
+    const threadId = searchParams.get('thread_id');
+
+    if (!threadId) {
+      return NextResponse.json({ error: '缺少 thread_id' }, { status: 400 });
+    }
+
+    const user = auth.user;
+    if (!user) {
+      return NextResponse.json({ error: '未授权' }, { status: 401 });
+    }
+
+    const state = await deepResearchService.getResearchState(
+      threadId,
+      user.id,
+      auth.client
+    );
+
+    return NextResponse.json({ state });
+  } catch (error) {
+    console.error('获取研究状态错误:', error);
+    return NextResponse.json(
+      { error: '获取研究状态失败' },
+      { status: 500 }
+    );
+  }
+});
+
 export const POST = withAuth(async (request: NextRequest, auth) => {
   try {
     const body = await request.json();

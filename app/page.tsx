@@ -202,7 +202,7 @@ export default function ChatPage() {
     fetchSessions, // 重新获取会话列表
     setHasUserMessage, // 设置是否有用户消息(用于判断是否需要更新会话名)
     isNewSession, // 是否为新创建的会话
-  } = useSessionManager();
+  } = useSessionManager('chat');
 
   // ==================== 历史记录加载 ====================
   // 使用 useChatHistory hook 自动加载会话历史

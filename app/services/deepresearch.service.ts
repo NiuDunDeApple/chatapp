@@ -44,7 +44,7 @@ export class DeepResearchService {
     if (isNewSession) {
       const name = input.question?.trim() || '新研究';
       if (input.userId && input.authenticatedClient) {
-        createSession(threadId, name, input.userId, input.authenticatedClient);
+        createSession(threadId, name, input.userId, 'deepresearch', input.authenticatedClient);
       }
     }
 
@@ -190,6 +190,21 @@ export class DeepResearchService {
       messages: storedMessages,
       state: this.serializeState(finalState?.values),
     };
+  }
+
+  async getResearchState(
+    threadId: string,
+    userId: string,
+    client?: SupabaseClient
+  ): Promise<DeepResearchStateSnapshot | null> {
+    const checkpointer = this.getCheckpointer(client, userId);
+    const graph = createDeepResearchGraph(checkpointer);
+
+    const state = await graph.getState({
+      configurable: { thread_id: threadId },
+    });
+
+    return this.serializeState(state?.values);
   }
 
   private serializeState(

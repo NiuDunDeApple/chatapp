@@ -242,7 +242,7 @@ export default function DeepResearchPage() {
     resetCurrentSession,
     fetchSessions,
     setSessionId,
-  } = useSessionManager();
+  } = useSessionManager('deepresearch');
 
   const {
     status,

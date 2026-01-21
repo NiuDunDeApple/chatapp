@@ -11,8 +11,9 @@ import type {
 import { getCanvasParser } from '@/app/canvas/CanvasArtifactParser';
 import { canvasStore } from '@/app/hooks/useCanvasArtifacts';
 import type { CanvasArtifact } from '@/app/canvas/canvas-types';
-import { streamPost } from '@/app/utils/api';
+import { streamPost, get } from '@/app/utils/api';
 import { saveArtifactToDb } from '@/app/utils/artifacts';
+import type { DeepResearchStateSnapshot } from '@/app/services/types';
 
 interface UseDeepResearchParams {
   sessionId: string;
@@ -63,9 +64,49 @@ export function useDeepResearch({
   const messageIdRef = useRef<string | null>(null);
   const hasArtifactRef = useRef(false);
 
+  const loadResearchState = useCallback(async (threadId: string) => {
+    if (!threadId) return;
+    
+    try {
+      setIsLoading(true);
+      const data = await get<{ state: DeepResearchStateSnapshot | null }>(
+        `/api/deepresearch?thread_id=${threadId}`
+      );
+      
+      if (data.state) {
+        setStatus(data.state.status as ResearchStatus || 'idle');
+        setProgress(data.state.progress ?? 0);
+        setAnalysis(data.state.analysis ?? null);
+        setPlan(data.state.plan ?? null);
+        setGeneratedContent(data.state.generatedContent ?? []);
+        setApprovalStatus(data.state.approvalStatus as PlanApprovalStatus ?? null);
+        setError(data.state.error ?? null);
+        setOutput(data.state.finalArtifact ?? '');
+      }
+    } catch (err) {
+      console.error('加载研究状态失败:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     sessionIdRef.current = sessionId;
-  }, [sessionId]);
+    if (sessionId) {
+      loadResearchState(sessionId);
+    } else {
+      setStatus('idle');
+      setProgress(0);
+      setAnalysis(null);
+      setPlan(null);
+      setGeneratedContent([]);
+      setApprovalStatus(null);
+      setError(null);
+      setOutput('');
+      setToolCalls([]);
+      setToolResults([]);
+    }
+  }, [sessionId, loadResearchState]);
 
   const canvasParser = useMemo(() => {
     const parser = getCanvasParser();

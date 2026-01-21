@@ -1,12 +1,12 @@
-/**
- * Services 层类型定义
- */
-
 import type {
   QuestionAnalysis,
   ResearchPlan,
   ContentSection,
 } from '@/app/agent/deepresearch/types';
+
+import type { SessionType } from '@/app/database/sessions';
+
+export type { SessionType };
 
 // 聊天相关类型
 export interface ChatMessageInput {
@@ -51,16 +51,17 @@ export interface DeepResearchStateSnapshot {
   approvalStatus?: string;
 }
 
-// 会话管理相关类型
 export interface Session {
   id: string;
   name: string;
+  type: SessionType;
   createdAt: number;
   updatedAt: number;
 }
 
 export interface CreateSessionInput {
   name?: string;
+  type: SessionType;
 }
 
 export interface CreateSessionResult {

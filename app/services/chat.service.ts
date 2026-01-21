@@ -95,7 +95,7 @@ export class ChatService {
 
       // 检查是否有 userId 和 authenticatedClient
       if (input.userId && input.authenticatedClient) {
-        createSession(threadId, sessionName, input.userId, input.authenticatedClient);
+        createSession(threadId, sessionName, input.userId, 'chat', input.authenticatedClient);
       } else {
         console.warn('创建会话时缺少 userId 或 authenticatedClient，会话可能无法正确创建');
       }
