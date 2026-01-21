@@ -19,6 +19,7 @@ import { useSessionManager } from './hooks/useSessionManager';
 import { useChatHistory } from './hooks/useChatHistory';
 import { useSendMessage } from './hooks/useSendMessage';
 import { canvasStore } from './hooks/useCanvasArtifacts';
+import { useToolSelection } from './hooks/useToolSelection';
 
 // 导入工具配置
 import { getEnabledTools } from './agent/config/unified-tools.config';
@@ -44,8 +45,8 @@ export default function ChatPage() {
   const [activeArtifact, setActiveArtifact] = useState<CanvasArtifact | null>(null);
   const [isCanvasVisible, setIsCanvasVisible] = useState(false);
 
-  // 会话级工具选择状态（切换会话时重置）
-  const [selectedTools, setSelectedTools] = useState<string[]>([]);
+  // 工具选择状态（持久化到 localStorage，跨会话保留）
+  const { selectedTools, setSelectedTools } = useToolSelection();
 
   // 监听 canvas store 变化
   useEffect(() => {
@@ -217,7 +218,6 @@ export default function ChatPage() {
       currentMessageCount: messages.length,
       isLoadingHistory,
     })
-    setSelectedTools([]);
   }, [sessionId, messages.length, isLoadingHistory])
 
   // ==================== 消息发送 ====================
