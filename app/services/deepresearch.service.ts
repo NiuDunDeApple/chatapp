@@ -122,15 +122,9 @@ export class DeepResearchService {
 
     const streamInput = isStartAction
       ? (initialState ?? null)
-      : new Command({
-          resume: true,
-          update:
-            action === 'approve'
-              ? { approvalStatus: 'approved' }
-              : action === 'feedback'
-                ? { approvalStatus: 'rejected' }
-                : undefined,
-        });
+      : action === 'approve'
+        ? { userFeedback: '' }
+        : { userFeedback: input.feedback || '' };
     const stream = graph.streamEvents(streamInput, {
       version: 'v2',
       ...runConfig,
