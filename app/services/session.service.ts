@@ -4,6 +4,7 @@ import {
   deleteSession as dbDeleteSession,
   updateSessionName as dbUpdateSessionName,
 } from '@/app/database/sessions';
+import type { SessionType } from '@/app/database/sessions';
 import { randomUUID } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
@@ -14,48 +15,32 @@ import type {
   UpdateSessionInput,
 } from './types';
 
-/**
- * SessionService
- * 负责处理会话管理相关的业务逻辑
- */
 export class SessionService {
-  /**
-   * 获取所有会话列表
-   * 注意：由于 RLS 策略，只会返回当前用户的会话
-   * @param client Supabase 客户端（可选，用于 RLS 策略）
-   */
-  async getAllSessions(client?: SupabaseClient): Promise<Session[]> {
-    const sessions = await getAllSessions(client);
-    // 转换数据库格式到应用格式
+  async getAllSessions(client?: SupabaseClient, type?: SessionType): Promise<Session[]> {
+    const sessions = await getAllSessions(client, type);
     return sessions.map(session => ({
       id: session.id,
       name: session.name,
+      type: session.type,
       createdAt: new Date(session.created_at).getTime(),
       updatedAt: new Date(session.created_at).getTime(),
     }));
   }
 
-  /**
-   * 创建新会话
-   * @param input 创建会话的输入参数
-   * @param userId 当前登录用户的ID
-   * @param client Supabase 客户端（可选，用于 RLS 策略）
-   */
   async createSession(
     input: CreateSessionInput,
     userId: string,
     client?: SupabaseClient
   ): Promise<CreateSessionResult> {
+    if (!input.type) {
+      throw new Error('缺少 type 参数');
+    }
     const id = randomUUID();
     const name = input.name || `新会话-${id.slice(0, 8)}`;
-    await dbCreateSession(id, name, userId, client);
+    await dbCreateSession(id, name, userId, input.type, client);
     return { id };
   }
 
-  /**
-   * 删除会话
-   * 注意：由于 RLS 策略，用户只能删除自己的会话
-   */
   async deleteSession(input: DeleteSessionInput): Promise<void> {
     if (!input.id) {
       throw new Error('缺少 id');
@@ -63,10 +48,6 @@ export class SessionService {
     await dbDeleteSession(input.id);
   }
 
-  /**
-   * 更新会话名称
-   * 注意：由于 RLS 策略，用户只能更新自己的会话
-   */
   async updateSessionName(input: UpdateSessionInput): Promise<void> {
     if (!input.id || !input.name) {
       throw new Error('缺少参数');

@@ -19,6 +19,7 @@ import { useSessionManager } from './hooks/useSessionManager';
 import { useChatHistory } from './hooks/useChatHistory';
 import { useSendMessage } from './hooks/useSendMessage';
 import { canvasStore } from './hooks/useCanvasArtifacts';
+import { useToolSelection } from './hooks/useToolSelection';
 
 // 导入工具配置
 import { getEnabledTools } from './agent/config/unified-tools.config';
@@ -44,8 +45,8 @@ export default function ChatPage() {
   const [activeArtifact, setActiveArtifact] = useState<CanvasArtifact | null>(null);
   const [isCanvasVisible, setIsCanvasVisible] = useState(false);
 
-  // 会话级工具选择状态（切换会话时重置）
-  const [selectedTools, setSelectedTools] = useState<string[]>([]);
+  // 工具选择状态（持久化到 localStorage，跨会话保留）
+  const { selectedTools, setSelectedTools } = useToolSelection();
 
   // 监听 canvas store 变化
   useEffect(() => {
@@ -202,7 +203,7 @@ export default function ChatPage() {
     fetchSessions, // 重新获取会话列表
     setHasUserMessage, // 设置是否有用户消息(用于判断是否需要更新会话名)
     isNewSession, // 是否为新创建的会话
-  } = useSessionManager();
+  } = useSessionManager('chat');
 
   // ==================== 历史记录加载 ====================
   // 使用 useChatHistory hook 自动加载会话历史
@@ -217,12 +218,11 @@ export default function ChatPage() {
       currentMessageCount: messages.length,
       isLoadingHistory,
     })
-    setSelectedTools([]);
   }, [sessionId, messages.length, isLoadingHistory])
 
   // ==================== 消息发送 ====================
   // 使用 useSendMessage hook 处理消息发送逻辑
-  const { sendMessage } = useSendMessage({
+  const { sendMessage, stopGeneration } = useSendMessage({
     sessionId,
     setSessionId,
     setIsLoading,
@@ -291,6 +291,7 @@ export default function ChatPage() {
                 <ChatInput
                   ref={chatInputRef}
                   onSend={sendMessage}
+                  onStop={stopGeneration}
                   disabled={isLoading}
                   availableTools={availableTools}
                   availableModels={availableModels}

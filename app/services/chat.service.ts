@@ -95,7 +95,7 @@ export class ChatService {
 
       // 检查是否有 userId 和 authenticatedClient
       if (input.userId && input.authenticatedClient) {
-        createSession(threadId, sessionName, input.userId, input.authenticatedClient);
+        createSession(threadId, sessionName, input.userId, 'chat', input.authenticatedClient);
       } else {
         console.warn('创建会话时缺少 userId 或 authenticatedClient，会话可能无法正确创建');
       }
@@ -110,7 +110,8 @@ export class ChatService {
   async *streamChatResponse(
     input: ChatMessageInput,
     threadId: string,
-    isNewSession: boolean
+    isNewSession: boolean,
+    signal?: AbortSignal
   ): AsyncGenerator<any, void, unknown> {
     // 解析用户消息
     const userMessage = this.parseUserMessage(input.message);
@@ -134,8 +135,11 @@ export class ChatService {
     // 使用 streamEvents 获取流式响应
     for await (const event of app.streamEvents(
       { messages: [userMessage] },
-      { version: 'v2', ...threadConfig }
+      { version: 'v2', ...threadConfig, signal }
     )) {
+      if (signal?.aborted) {
+        return;
+      }
       if (event.event === 'on_chat_model_stream') {
         const chunk = event.data?.chunk;
         if (chunk?.content) {

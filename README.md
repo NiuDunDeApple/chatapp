@@ -8,6 +8,7 @@
 - **多会话管理** - 支持创建、切换、删除多个会话
 - **历史记录** - 聊天记录自动保存到 SQLite
 - **Markdown 渲染** - 支持表格、代码高亮
+- **深度研究** - 独立研究页与 Canvas 自动发布
 - **模块化架构** - 自定义 Hooks + 组件化设计
 
 ## 技术栈
@@ -41,6 +42,9 @@ touch .env
 # Google Gemini 配置
 GOOGLE_API_KEY=your_google_api_key_here
 GOOGLE_MODEL_NAME=gemini-3-pro-image-preview  # 可选，默认为 gemini-3-pro-image-preview
+
+# Tavily 搜索（DeepResearch 必需）
+TAVILY_API_KEY=your_tavily_api_key_here
 ```
 
 **支持的模型：**
@@ -63,11 +67,13 @@ pnpm dev
 ```
 app/
 ├── page.tsx                 # 主页面
+├── deepresearch/page.tsx    # 深度研究页
 ├── hooks/                   # 自定义 Hooks
 │   ├── useChatMessages.ts   # 消息状态管理
 │   ├── useSessionManager.ts # 会话管理
 │   ├── useChatHistory.ts    # 历史记录加载
-│   └── useSendMessage.ts    # 消息发送
+│   ├── useSendMessage.ts    # 消息发送
+│   └── useDeepResearch.ts   # 深度研究流式处理
 ├── components/              # UI 组件
 │   ├── ChatHeader.tsx
 │   ├── MessageList.tsx
@@ -88,6 +94,7 @@ app/
 | 方法   | 路径                      | 说明                 |
 | ------ | ------------------------- | -------------------- |
 | POST   | `/api/chat`               | 发送消息（流式响应） |
+| POST   | `/api/deepresearch`       | 深度研究（流式响应） |
 | GET    | `/api/chat?thread_id=xxx` | 获取历史记录         |
 | GET    | `/api/chat/sessions`      | 获取会话列表         |
 | POST   | `/api/chat/sessions`      | 创建会话             |

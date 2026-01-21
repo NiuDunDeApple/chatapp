@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sessionService } from '@/app/services';
 import { withAuth } from '@/app/middleware/auth';
+import type { SessionType } from '@/app/database/sessions';
 
 /**
  * GET /api/chat/sessions
  * 获取当前用户的所有会话列表
+ * 支持按 type 过滤: ?type=chat|deepresearch
  */
 export const GET = withAuth(async (request: NextRequest, auth) => {
   try {
+    const { searchParams } = new URL(request.url);
+    const type = searchParams.get('type') as SessionType | undefined;
+
     // 使用认证客户端获取会话列表
-    const sessions = await sessionService.getAllSessions(auth.client);
+    const sessions = await sessionService.getAllSessions(auth.client, type);
     return NextResponse.json({ sessions });
   } catch (e) {
     return NextResponse.json(
@@ -25,9 +30,9 @@ export const GET = withAuth(async (request: NextRequest, auth) => {
  */
 export const POST = withAuth(async (request: NextRequest, auth) => {
   try {
-    const { name } = await request.json();
+    const { name, type = 'chat' } = await request.json();
     const result = await sessionService.createSession(
-      { name },
+      { name, type },
       auth.user.id,
       auth.client
     );

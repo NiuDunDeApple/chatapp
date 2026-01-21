@@ -1,13 +1,14 @@
 'use client'
 
 import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react'
-import { ArrowUp, Loader2, Plus, X, Image as ImageIcon } from 'lucide-react'
+import { ArrowUp, Square, Plus, X, Image as ImageIcon } from 'lucide-react'
 import ToolSelector, { Tool } from './ToolSelector'
 import ToolBadge from './ToolBadge'
 import ModelSelector, { Model } from './ModelSelector'
 
 interface ChatInputProps {
   onSend: (message: string, selectedTools?: string[], selectedModel?: string, images?: File[]) => void
+  onStop?: () => void
   disabled?: boolean
   availableTools?: Tool[]
   availableModels?: Model[]
@@ -30,6 +31,7 @@ export interface ChatInputHandle {
 export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
   ({
     onSend,
+    onStop,
     disabled,
     availableTools = [],
     availableModels = [],
@@ -268,24 +270,28 @@ export const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
               />
             )}
 
-            {/* 发送按钮 */}
-            <button
-              onClick={handleSend}
-              disabled={(!input.trim() && uploadedImages.length === 0) || disabled}
-              className={`p-2 rounded-lg shadow-lg transition-all min-w-10 min-h-10 flex items-center justify-center ${
-                disabled
-                  ? 'bg-yellow-600/20 text-yellow-400 cursor-wait'
-                  : (input.trim() || uploadedImages.length > 0)
+            {/* 发送/停止按钮 */}
+            {disabled ? (
+              <button
+                onClick={onStop}
+                className="p-2 rounded-lg shadow-lg transition-all min-w-10 min-h-10 flex items-center justify-center bg-red-600/80 hover:bg-red-600 text-white active:scale-95"
+                title="停止生成"
+              >
+                <Square className="w-4 h-4 fill-current" />
+              </button>
+            ) : (
+              <button
+                onClick={handleSend}
+                disabled={!input.trim() && uploadedImages.length === 0}
+                className={`p-2 rounded-lg shadow-lg transition-all min-w-10 min-h-10 flex items-center justify-center ${
+                  (input.trim() || uploadedImages.length > 0)
                     ? 'bg-gradient-to-r from-blue-600 to-purple-600 hover:opacity-90 text-white shadow-blue-600/20 active:scale-95'
                     : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-              }`}
-            >
-              {disabled ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
+                }`}
+              >
                 <ArrowUp className="w-5 h-5" />
-              )}
-            </button>
+              </button>
+            )}
           </div>
         </div>
       </div>

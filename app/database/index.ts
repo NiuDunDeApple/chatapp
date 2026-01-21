@@ -14,6 +14,7 @@ export { supabase } from './supabase';
 // 导出 Sessions 相关操作和类型
 export {
   type SessionRow,
+  type SessionType,
   initSessionTable,
   createSession,
   getAllSessions,

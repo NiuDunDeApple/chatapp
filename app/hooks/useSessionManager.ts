@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react'
 import { get, post, del as deleteReq, patch } from '@/app/utils/api'
+import type { SessionType } from '@/app/database/sessions'
 
 /**
  * 会话数据接口
@@ -8,25 +9,14 @@ export interface Session {
   id: string
   name: string
   created_at: string
+  type: SessionType
 }
 
 /**
  * 会话管理 Hook
- *
- * 负责管理聊天会话的所有状态和操作:
- * - 当前会话 ID 管理
- * - 会话列表管理
- * - 创建、删除、重命名会话
- * - 切换会话
- * - 自动更新会话名称
- *
- * 会话生命周期:
- * 1. 页面加载时自动获取或创建会话 ID,并加载会话列表
- * 2. 用户发送第一条消息时,使用消息内容更新会话名称
- * 3. 用户可以切换到历史会话或创建新会话
- * 4. 用户可以重命名或删除会话
+ * ...
  */
-export function useSessionManager() {
+export function useSessionManager(initialType: SessionType = 'chat') {
   // ==================== 状态管理 ====================
   // 当前会话 ID,初始值为空,由后端 chat 接口创建时返回
   const [sessionId, setSessionIdState] = useState<string>('')
@@ -53,7 +43,7 @@ export function useSessionManager() {
     console.trace('[useSessionManager] fetchSessions 被调用')
     try {
       setIsLoading(true)
-      const data = await get<{ sessions: Session[] }>('/api/chat/sessions')
+      const data = await get<{ sessions: Session[] }>(`/api/chat/sessions?type=${initialType}`)
       if (Array.isArray(data.sessions)) {
         setSessions(data.sessions)
       }
@@ -62,7 +52,7 @@ export function useSessionManager() {
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [initialType])
 
   // 页面加载时自动获取会话列表
   useEffect(() => {
@@ -79,7 +69,7 @@ export function useSessionManager() {
    */
   const createSession = useCallback(async () => {
     try {
-      const data = await post<{ id: string }>('/api/chat/sessions', { name: '' })
+      const data = await post<{ id: string }>('/api/chat/sessions', { name: '', type: initialType })
 
       if (data.id) {
         setSessionIdState(data.id)  // 更新当前会话 ID
@@ -90,7 +80,10 @@ export function useSessionManager() {
     } catch (error) {
       console.error('创建会话失败:', error)
     }
-  }, [fetchSessions])
+  }, [fetchSessions, initialType])
+
+  // ...
+
 
   /**
    * 选择(切换)会话

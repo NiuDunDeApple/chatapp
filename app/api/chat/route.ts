@@ -34,6 +34,9 @@ export const POST = withAuth(async (request: NextRequest, auth) => {
       authenticatedClient: auth.client,
     });
 
+    const abortController = new AbortController();
+    const { signal } = abortController;
+
     // 创建流式响应
     const encoder = new TextEncoder();
     const formatSse = (eventName: string, payload: unknown) => {
@@ -66,14 +69,22 @@ export const POST = withAuth(async (request: NextRequest, auth) => {
           for await (const data of chatService.streamChatResponse(
             { message, thread_id, tools, model, userId: user.id, authenticatedClient: auth.client },
             threadId,
-            isNewSession
+            isNewSession,
+            signal
           )) {
+            if (signal.aborted) {
+              break;
+            }
             const eventName = mapEventName(data.type ?? 'message');
             controller.enqueue(encoder.encode(formatSse(eventName, data)));
           }
 
           controller.close();
         } catch (error) {
+          if (signal.aborted) {
+            controller.close();
+            return;
+          }
           console.error('流式聊天错误:', error);
           const errorData = {
             type: 'error',
@@ -83,6 +94,9 @@ export const POST = withAuth(async (request: NextRequest, auth) => {
           controller.enqueue(encoder.encode(formatSse('error', errorData)));
           controller.close();
         }
+      },
+      cancel() {
+        abortController.abort();
       },
     });
 

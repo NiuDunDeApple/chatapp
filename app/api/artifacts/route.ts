@@ -89,23 +89,7 @@ export const POST = withAuth(async (request: NextRequest, auth) => {
   try {
     const body = await request.json();
 
-    // 📋 详细日志：请求信息
-    console.log('=== /api/artifacts POST 开始 ===');
-    console.log('📦 请求体:', {
-      id: body.id,
-      messageId: body.messageId,
-      sessionId: body.sessionId,
-      title: body.title,
-      type: body.type,
-      codeLanguage: body.codeLanguage,
-      codeContentLength: body.codeContent?.length || 0,
-      codeContentPreview: body.codeContent?.slice(0, 100),
-    });
-    console.log('👤 认证用户:', {
-      userId: auth.user.id,
-      email: auth.user.email,
-    });
-    console.log('🔑 Auth Client 类型:', auth.client.constructor.name);
+
 
     // ✅ 调用 Service 层，传递认证客户端（符合 CLAUDE.md 规范）
     const result = await artifactService.createArtifact(
@@ -123,7 +107,7 @@ export const POST = withAuth(async (request: NextRequest, auth) => {
         executionError: body.executionError,
         executionConsole: body.executionConsole,
         metadata: body.metadata,
-        userId: auth.user.id,  // 从 auth 中获取 userId
+        userId: auth.user?.id,  // 从 auth 中获取 userId
       },
       auth.client  // ✅ 通过 Service 层传递认证客户端
     );
@@ -134,7 +118,7 @@ export const POST = withAuth(async (request: NextRequest, auth) => {
     return NextResponse.json(result);
   } catch (error) {
     console.error('❌ /api/artifacts POST 错误:');
-    console.error('错误类型:', error.constructor.name);
+    console.error('错误类型:', error?.constructor?.name);
     console.error('错误消息:', error instanceof Error ? error.message : String(error));
     console.error('错误堆栈:', error instanceof Error ? error.stack : 'N/A');
     console.log('=== /api/artifacts POST 失败 ===\n');
