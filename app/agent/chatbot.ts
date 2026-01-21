@@ -19,13 +19,16 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 const workflowCache = new Map<string, any>();
 const appCache = new Map<string, any>();
 
+// 检测是否为开发环境
+const isDevelopment = process.env.NODE_ENV !== 'production';
+
 /**
  * 创建聊天机器人 workflow
  * @param modelId 模型 ID
  * @param toolIds 工具 ID 列表
  */
 async function createWorkflow(modelId?: string, toolIds?: string[]) {
-  console.log('创建 workflow - 模型:', modelId, '工具:', toolIds);
+
 
   const model = createModel(modelId);
   const tools = await createLangChainTools(toolIds);
@@ -38,21 +41,21 @@ async function createWorkflow(modelId?: string, toolIds?: string[]) {
     try {
       let messagesWithSystem = state.messages;
 
-      if (hasSelectedTools) {
-        const toolUsagePrompt = getToolUsagePrompt();
-        const toolUsageMessage = new SystemMessage(toolUsagePrompt);
-        messagesWithSystem = [toolUsageMessage, ...messagesWithSystem];
-      }
 
       if (canvasEnabled) {
         const artifactId = generateArtifactId();
         const canvasSystemPrompt = getCanvasSystemPrompt(artifactId);
         const systemMessage = new SystemMessage(canvasSystemPrompt);
         messagesWithSystem = [systemMessage, ...messagesWithSystem];
+      } else if (hasSelectedTools) {
+        const toolUsagePrompt = getToolUsagePrompt();
+        const toolUsageMessage = new SystemMessage(toolUsagePrompt);
+        messagesWithSystem = [toolUsageMessage, ...messagesWithSystem];
       }
 
+
       const response = await modelWithTools.invoke(messagesWithSystem);
-      console.log('模型响应成功，类型:', response._getType?.());
+
       return { messages: [response] };
     } catch (error) {
       console.error('chatbotNode 错误详情:', error);
@@ -69,12 +72,12 @@ async function createWorkflow(modelId?: string, toolIds?: string[]) {
     if (lastMessage && lastMessage._getType() === 'ai') {
       const aiMessage = lastMessage as AIMessage;
       if (aiMessage.tool_calls && aiMessage.tool_calls.length > 0) {
-        console.log('检测到工具调用:', aiMessage.tool_calls.length, '个工具');
+
         return 'tools';
       }
     }
 
-    console.log('无工具调用，结束对话');
+
     return END;
   }
 
@@ -111,10 +114,10 @@ const getCheckpointer = (client?: SupabaseClient, userId?: string) => {
 
   if (!checkpointer) {
     // 创建 Supabase 检查点保存器
-    console.log('初始化 SupabaseSaver');
+
     try {
       checkpointer = new SupabaseSaver(supabase);
-      console.log('SupabaseSaver 初始化成功');
+
     } catch (error) {
       console.error('SupabaseSaver 初始化失败:', error);
       throw error;
@@ -140,38 +143,50 @@ export const getApp = async (
   // 生成缓存 key
   const cacheKey = `${modelId || 'default'}-${(toolIds || []).sort().join(',')}`;
 
+  // 仅在非开发环境下使用缓存
+  const shouldUseCache = !isDevelopment;
+
+
   // 检查缓存
   let workflow = workflowCache.get(cacheKey);
-  if (workflow) {
-    console.log('使用缓存的 workflow:', cacheKey);
+
+
+  if (workflow && shouldUseCache) {
+
   }
 
   if (!workflow) {
     // 创建新的 workflow
-    console.log('创建新的 workflow:', cacheKey);
+
     workflow = await createWorkflow(modelId, toolIds);
 
-    // FIFO 缓存清理：如果缓存超过 10 个，删除最早添加的 workflow
-    if (workflowCache.size > 10) {
-      const firstKey = workflowCache.keys().next().value; // Map 按插入顺序迭代
-      if (firstKey) {
-        workflowCache.delete(firstKey);
-        appCache.delete(firstKey);
-        console.log('[缓存清理] 删除最旧的 workflow:', firstKey);
-      }
-    }
+    // 仅在非开发环境下管理缓存
 
-    workflowCache.set(cacheKey, workflow);
+    if (shouldUseCache) {
+      // FIFO 缓存清理：如果缓存超过 10 个，删除最早添加的 workflow
+      if (workflowCache.size > 10) {
+        const firstKey = workflowCache.keys().next().value; // Map 按插入顺序迭代
+        if (firstKey) {
+          workflowCache.delete(firstKey);
+          appCache.delete(firstKey);
+
+        }
+      }
+
+      workflowCache.set(cacheKey, workflow);
+    } else {
+
+    }
   }
 
-  if (!client && appCache.has(cacheKey)) {
-    console.log('使用缓存的 app:', cacheKey);
+  if (!client && appCache.has(cacheKey) && shouldUseCache) {
+
     return appCache.get(cacheKey)!;
   }
 
   const app = workflow.compile({ checkpointer: checkpointerInstance });
 
-  if (!client) {
+  if (!client && shouldUseCache) {
     appCache.set(cacheKey, app);
   }
 
