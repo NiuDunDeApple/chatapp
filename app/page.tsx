@@ -222,7 +222,7 @@ export default function ChatPage() {
 
   // ==================== 消息发送 ====================
   // 使用 useSendMessage hook 处理消息发送逻辑
-  const { sendMessage } = useSendMessage({
+  const { sendMessage, stopGeneration } = useSendMessage({
     sessionId,
     setSessionId,
     setIsLoading,
@@ -291,6 +291,7 @@ export default function ChatPage() {
                 <ChatInput
                   ref={chatInputRef}
                   onSend={sendMessage}
+                  onStop={stopGeneration}
                   disabled={isLoading}
                   availableTools={availableTools}
                   availableModels={availableModels}

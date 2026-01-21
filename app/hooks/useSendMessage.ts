@@ -71,6 +71,9 @@ export function useSendMessage({
   updateToolError
 }: UseSendMessageParams) {
   const sessionIdRef = useRef(sessionId)
+  const abortControllerRef = useRef<AbortController | null>(null)
+  const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null)
+  const currentAssistantIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     sessionIdRef.current = sessionId
@@ -222,21 +225,27 @@ export function useSendMessage({
       // 3. 创建 AI 消息占位符
       const assistantMessage = addAssistantMessage()
 
-      // 4. 发送请求到 API
+      // 4. 创建 AbortController 用于取消请求
+      const abortController = new AbortController()
+      abortControllerRef.current = abortController
+      currentAssistantIdRef.current = assistantMessage.id!
+
+      // 5. 发送请求到 API
       const response = await streamPost('/api/chat', {
-        message: messageContent, // 发送文本或多模态内容
+        message: messageContent,
         thread_id: sessionIdRef.current,
         tools: selectedTools,
         model: selectedModel
-      })
+      }, { signal: abortController.signal })
 
 
 
-      // 5. 处理流式响应
+      // 6. 处理流式响应
       const reader = response.body?.getReader()
       if (!reader) {
         throw new Error('无法读取响应流')
       }
+      readerRef.current = reader
 
       const decoder = new TextDecoder()
       let buffer = ''
@@ -331,11 +340,18 @@ export function useSendMessage({
       }
 
     } catch (error) {
-      // 7. 错误处理
-      console.error('发送消息时出错:', error)
-      addErrorMessage()
+      if (error instanceof Error && error.name === 'AbortError') {
+        if (currentAssistantIdRef.current) {
+          finishStreaming(currentAssistantIdRef.current)
+        }
+      } else {
+        console.error('发送消息时出错:', error)
+        addErrorMessage()
+      }
     } finally {
-      // 8. 清理加载状态
+      abortControllerRef.current = null
+      readerRef.current = null
+      currentAssistantIdRef.current = null
       setIsLoading(false)
     }
   }, [
@@ -350,8 +366,18 @@ export function useSendMessage({
     fetchSessions,
     updateToolCalls,
     updateToolResult,
-    updateToolError
+    updateToolError,
+    finishStreaming
   ])
 
-  return { sendMessage }
+  const stopGeneration = useCallback(() => {
+    if (readerRef.current) {
+      readerRef.current.cancel()
+    }
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort()
+    }
+  }, [])
+
+  return { sendMessage, stopGeneration }
 }
