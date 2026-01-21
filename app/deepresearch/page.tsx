@@ -6,8 +6,7 @@ import ModelSelector, { type Model } from '@/app/components/ModelSelector';
 import { ProtectedRoute } from '@/app/components/ProtectedRoute';
 import { MarkdownRenderer } from '@/app/components/MarkdownRenderer';
 import SessionSidebar from '@/app/components/SessionSidebar';
-import { ToolCallDisplay } from '@/app/components/ToolCallDisplay';
-import type { ToolCall as DisplayToolCall } from '@/app/components/MessageBubble';
+
 import { CanvasPanel } from '@/app/components/canvas/CanvasPanel';
 import { canvasStore } from '@/app/hooks/useCanvasArtifacts';
 import { useSessionManager } from '@/app/hooks/useSessionManager';
@@ -266,17 +265,7 @@ export default function DeepResearchPage() {
     fetchSessions,
   });
 
-  const mergedToolCalls = useMemo<DisplayToolCall[]>(() => {
-    if (toolCalls.length === 0) return [];
-    return toolCalls.map((call) => {
-      const result = toolResults.find(
-        (item) =>
-          (item.toolCallId && item.toolCallId === call.id) ||
-          (!item.toolCallId && item.name === call.name)
-      );
-      return { ...call, output: result?.output, error: result?.error };
-    });
-  }, [toolCalls, toolResults]);
+
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -667,7 +656,7 @@ export default function DeepResearchPage() {
             </div>
           </div>
 
-          <div className='col-span-9 lg:col-span-7 flex flex-col h-full min-w-0 bg-[#0B0F17]'>
+          <div className='col-span-9 lg:col-span-10 flex flex-col h-full min-w-0 bg-[#0B0F17]'>
             <div className='flex-1 overflow-y-scroll overflow-x-hidden p-6 lg:p-10 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-white/10 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/20'>
               {generatedContent.length === 0 && !output && (
                 <div className='flex flex-col items-center justify-center h-full text-slate-500'>
@@ -719,64 +708,10 @@ export default function DeepResearchPage() {
               )}
             </div>
 
-            {mergedToolCalls.length > 0 && (
-              <div className='border-t border-white/10 bg-white/[0.02] max-h-48 overflow-y-auto overflow-x-hidden [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-white/10 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/20'>
-                <div className='px-6 py-2 text-xs font-medium text-slate-500 sticky top-0 bg-[#0B0F17]/90 backdrop-blur border-b border-white/5'>
-                  Tool Activity
-                </div>
-                <div className='p-4'>
-                  <ToolCallDisplay toolCalls={mergedToolCalls} />
-                </div>
-              </div>
-            )}
+
           </div>
 
-          <div className='hidden lg:block col-span-3 border-l border-white/10 bg-[#0B0F17]/30 flex flex-col overflow-hidden'>
-            <div className='p-4 border-b border-white/10'>
-              <h3 className='text-sm font-medium text-white uppercase tracking-wider'>
-                Research Context
-              </h3>
-            </div>
-            <div className='flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-6 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-white/10 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/20'>
-              {analysis?.keywords && (
-                <div>
-                  <div className='text-xs font-medium text-slate-500 mb-2'>
-                    KEYWORDS
-                  </div>
-                  <div className='flex flex-wrap gap-2'>
-                    {analysis.keywords.map((keyword) => (
-                      <span
-                        key={keyword}
-                        className='px-2 py-1 rounded bg-white/5 border border-white/10 text-xs text-slate-300'
-                      >
-                        {keyword}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
 
-              {analysis?.researchDirections && (
-                <div>
-                  <div className='text-xs font-medium text-slate-500 mb-2'>
-                    DIRECTIONS
-                  </div>
-                  <ul className='space-y-2'>
-                    {analysis.researchDirections.map(
-                      (direction, directionIndex) => (
-                        <li
-                          key={`${direction}-${directionIndex}`}
-                          className='text-xs text-slate-400 leading-relaxed flex gap-2'
-                        >
-                          <span className='text-blue-500'>•</span> {direction}
-                        </li>
-                      )
-                    )}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
         </div>
       </div>
     );
