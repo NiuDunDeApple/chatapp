@@ -30,7 +30,7 @@ export function EmptyState({ onAction }: EmptyStateProps) {
       </p>
 
       {/* Feature Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-3xl w-full px-4 text-left">
+      <div className="flex justify-center gap-5 max-w-3xl w-full px-4 text-left">
         {/* <button 
            onClick={() => onAction?.('如何学习LangGraph JS')}
            className="bg-white/5 border border-white/5 hover:bg-white/10 hover:border-blue-500/40 p-5 rounded-2xl flex items-start text-left gap-4 transition-all hover:-translate-y-1 hover:shadow-lg group"
