@@ -84,9 +84,9 @@ export default function ChatPage() {
   const [currentModel, setCurrentModel] = useState(() => {
     if (typeof window !== 'undefined') {
       const savedModel = localStorage.getItem('selectedModel');
-      return savedModel || 'google:gemini-3-flash-preview';
+      return savedModel || 'openai:qwen-plus';
     }
-    return 'google:gemini-3-flash-preview';
+    return 'openai:qwen-plus';
   });
 
   // 当模型切换时保存到 localStorage

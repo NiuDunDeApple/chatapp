@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   user_id TEXT NOT NULL,
+  type TEXT DEFAULT 'chat',
   created_at TIMESTAMP DEFAULT NOW()
 );
 

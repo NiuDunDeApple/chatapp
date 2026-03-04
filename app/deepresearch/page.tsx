@@ -135,9 +135,9 @@ export default function DeepResearchPage() {
   const [currentModel, setCurrentModel] = useState(() => {
     if (typeof window !== 'undefined') {
       const savedModel = localStorage.getItem('selectedModel');
-      return savedModel || 'google:gemini-3-flash-preview';
+      return savedModel || 'openai:qwen-plus';
     }
-    return 'google:gemini-3-flash-preview';
+    return 'openai:qwen-plus';
   });
 
   const handleModelChange = (modelId: string) => {
