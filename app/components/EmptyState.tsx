@@ -31,7 +31,7 @@ export function EmptyState({ onAction }: EmptyStateProps) {
 
       {/* Feature Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-3xl w-full px-4 text-left">
-        <button 
+        {/* <button 
            onClick={() => onAction?.('如何学习LangGraph JS')}
            className="bg-white/5 border border-white/5 hover:bg-white/10 hover:border-blue-500/40 p-5 rounded-2xl flex items-start text-left gap-4 transition-all hover:-translate-y-1 hover:shadow-lg group"
         >
@@ -42,7 +42,7 @@ export function EmptyState({ onAction }: EmptyStateProps) {
             <div className="text-slate-200 font-semibold mb-1 group-hover:text-blue-300 transition-colors">LangGraph 学习路径</div>
             <div className="text-slate-500 text-sm leading-snug">掌握 StateGraph、Nodes 与 Edges 的核心概念，构建 Agent。</div>
           </div>
-        </button>
+        </button> */}
 
         <button 
            onClick={() => onAction?.('分析这个 React 组件的性能瓶颈')}
